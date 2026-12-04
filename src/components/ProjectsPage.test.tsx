@@ -167,6 +167,46 @@ describe("ProjectsPage colour picker", () => {
   });
 });
 
+describe("ProjectsPage project sheet", () => {
+  const nameField = () => within(screen.getByRole("dialog")).getByRole("textbox", { name: /name/i });
+
+  it("files one project for a double-click on Save (#194)", async () => {
+    let finish!: () => void;
+    const addProject = vi.fn(() => new Promise<Project>((resolve) => { finish = () => resolve({} as Project); }));
+    renderPage({ addProject });
+    fireEvent.click(screen.getByRole("button", { name: "New project" }));
+    fireEvent.change(nameField(), { target: { value: "Gamma" } });
+
+    const save = within(screen.getByRole("dialog")).getByRole("button", { name: "Save" });
+    fireEvent.click(save);
+    fireEvent.click(save);
+    expect(addProject).toHaveBeenCalledTimes(1);
+
+    await act(async () => { finish(); });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("keeps typed work through Esc and the backdrop, and Cancel still leaves (#194)", () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "New project" }));
+    fireEvent.change(nameField(), { target: { value: "Gamma" } });
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.click(document.querySelector(".sheet-backdrop")!);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("still closes on Esc while nothing has been typed", () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "New project" }));
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
 describe("ProjectsPage paging", () => {
   it("shows five projects and reveals the rest on demand", () => {
     const many: Project[] = Array.from({ length: 12 }, (_, i) => ({
