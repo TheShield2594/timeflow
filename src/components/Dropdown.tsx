@@ -100,11 +100,22 @@ function DropdownInner<T extends string>(
     node?.scrollIntoView?.({ block: "nearest" });
   }, [open, activeIndex]);
 
+  // Focus goes back to the trigger from an effect, after the render that shows
+  // the new value. Done inline it landed first, and since the trigger is now
+  // named from its value, a reader announced the previous selection (#199).
+  const refocusTrigger = useRef(false);
+  useEffect(() => {
+    if (!open && refocusTrigger.current) {
+      refocusTrigger.current = false;
+      triggerRef.current?.focus();
+    }
+  }, [open, selected?.label]);
+
   const commit = (index: number) => {
     const option = options[index];
     if (option) onChange(option.value);
     setOpen(false);
-    triggerRef.current?.focus();
+    refocusTrigger.current = true;
   };
 
   const openAt = (index: number) => {
@@ -147,7 +158,7 @@ function DropdownInner<T extends string>(
       case "Escape":
         event.preventDefault();
         setOpen(false);
-        triggerRef.current?.focus();
+        refocusTrigger.current = true;
         return;
       case "Tab":
         setOpen(false);

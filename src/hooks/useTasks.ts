@@ -8,6 +8,14 @@ import { tempId, isTempId, errMsg } from "./_shared";
 export function useTasks() {
   const [tasksByProject, setTasksByProject] = useState<Map<string, Task[]>>(new Map());
   const loadingRef = useRef<Set<string>>(new Set());
+  // Bumped when a task mutation starts and again when it settles. A refresh
+  // whose snapshot was requested before either can't be trusted: it may
+  // predate a create, rename or delete that has since completed locally, and
+  // applying it would silently undo that change.
+  const mutationsRef = useRef<Map<string, number>>(new Map());
+  const touch = useCallback((projectId: string) => {
+    mutationsRef.current.set(projectId, (mutationsRef.current.get(projectId) ?? 0) + 1);
+  }, []);
   const toast = useToast();
 
   // Load every task once at bootstrap so task names resolve everywhere —
@@ -57,14 +65,27 @@ export function useTasks() {
     if (!projectId || isTempId(projectId) || loadingRef.current.has(projectId)) return;
     loadingRef.current.add(projectId);
     try {
-      const { items: loaded, truncated } = await svc.getTasksForProject(projectId);
-      if (truncated) toast(truncated.message, "error");
-      setTasksByProject((prev) => {
-        // A task still carrying a temp id is mid-create here and not in the
-        // server's answer yet; dropping it would make it flicker out.
-        const pending = (prev.get(projectId) ?? []).filter((t) => isTempId(t.id));
-        return new Map([...prev, [projectId, [...loaded, ...pending]]]);
-      });
+      // One retry if a mutation lands mid-read; after that the local state,
+      // which already holds the mutation, is better than a stale snapshot.
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const version = mutationsRef.current.get(projectId) ?? 0;
+        const { items: loaded, truncated } = await svc.getTasksForProject(projectId);
+        if ((mutationsRef.current.get(projectId) ?? 0) !== version) continue;
+        if (truncated) toast(truncated.message, "error");
+        setTasksByProject((prev) => {
+          // A task still carrying a temp id is mid-create and not in the
+          // server's answer yet. Unless the server already has that name: a
+          // create whose response lost its id (#70) keeps its temp row after
+          // a failed reconcile, and keeping it beside the real one would show
+          // the task twice for good.
+          const have = new Set(loaded.map((t) => t.name.trim().toLowerCase()));
+          const pending = (prev.get(projectId) ?? []).filter(
+            (t) => isTempId(t.id) && !have.has(t.name.trim().toLowerCase()),
+          );
+          return new Map([...prev, [projectId, [...loaded, ...pending]]]);
+        });
+        return;
+      }
     } catch (err) {
       toast(`Could not load tasks: ${errMsg(err)}`, "error");
     } finally {
@@ -80,6 +101,7 @@ export function useTasks() {
       throw new Error("Project not yet saved");
     }
     const optimistic: Task = { ...data, id: tempId() };
+    touch(data.projectId);
     setTasksByProject((prev) => {
       const existing = prev.get(data.projectId) ?? [];
       return new Map([...prev, [data.projectId, [...existing, optimistic]]]);
@@ -108,8 +130,10 @@ export function useTasks() {
       });
       toast(`Could not create task: ${errMsg(err)}`, "error");
       throw err;
+    } finally {
+      touch(data.projectId);
     }
-  }, [toast]);
+  }, [toast, touch]);
 
   const setTaskActive = useCallback((projectId: string, taskId: string, isActive: boolean) => {
     setTasksByProject((prev) => {
@@ -130,6 +154,7 @@ export function useTasks() {
       toast("Task is still saving — please wait a moment and try again", "error");
       throw new Error("Task not yet saved");
     }
+    touch(task.projectId);
     setTaskActive(task.projectId, task.id, false);
     try {
       await svc.deactivateTask(task.id);
@@ -137,8 +162,10 @@ export function useTasks() {
       setTaskActive(task.projectId, task.id, true);
       toast(`Could not delete task: ${errMsg(err)}`, "error");
       throw err;
+    } finally {
+      touch(task.projectId);
     }
-  }, [setTaskActive, toast]);
+  }, [setTaskActive, toast, touch]);
 
   const renameTask = useCallback(async (task: Task, newName: string) => {
     const name = newName.trim();
@@ -151,6 +178,7 @@ export function useTasks() {
       const existing = (prev.get(task.projectId) ?? []).map((t) => (t.id === task.id ? { ...t, name: taskName } : t));
       return new Map([...prev, [task.projectId, existing]]);
     });
+    touch(task.projectId);
     patch(name);
     try {
       // Keep the optimistic name on success rather than adopting the response
@@ -160,10 +188,13 @@ export function useTasks() {
       patch(task.name);
       toast(`Could not rename task: ${errMsg(err)}`, "error");
       throw err;
+    } finally {
+      touch(task.projectId);
     }
-  }, [toast]);
+  }, [toast, touch]);
 
   const restoreTask = useCallback(async (task: Task) => {
+    touch(task.projectId);
     setTaskActive(task.projectId, task.id, true);
     try {
       await svc.reactivateTask(task.id);
@@ -171,8 +202,10 @@ export function useTasks() {
       setTaskActive(task.projectId, task.id, false);
       toast(`Could not restore task: ${errMsg(err)}`, "error");
       throw err;
+    } finally {
+      touch(task.projectId);
     }
-  }, [setTaskActive, toast]);
+  }, [setTaskActive, toast, touch]);
 
   return { tasks, addTask, deleteTask, restoreTask, renameTask, loadTasksForProject };
 }

@@ -323,6 +323,18 @@ const AppContent: React.FC<{ theme: Theme; onToggleTheme: () => void; userName: 
       </div>
 
       {/* ── Sheets ─────────────────────────────────────────────────────── */}
+      {/* Paint order is DOM order, and Esc goes to the sheet opened last, so the
+          two have to agree: Settings is the one sheet a user can leave open
+          while something else arrives, and must-choose prompts come after it
+          so they sit above it as well as receiving the keys. */}
+      {settingsOpen && (
+        <SettingsSheet
+          workingHours={workingHours}
+          onChange={setWorkingHours}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
+
       {stopSheetEntry && (
         <EntrySheet
           mode="stop"
@@ -389,14 +401,6 @@ const AppContent: React.FC<{ theme: Theme; onToggleTheme: () => void; userName: 
             setEntrySheet({ mode: "edit", draft: draftForEntry(entry), id: entry.id });
           }}
           onAccept={idleGuard.dismissAutoStop}
-        />
-      )}
-
-      {settingsOpen && (
-        <SettingsSheet
-          workingHours={workingHours}
-          onChange={setWorkingHours}
-          onClose={() => setSettingsOpen(false)}
         />
       )}
     </div>
