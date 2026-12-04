@@ -71,7 +71,7 @@ export const ProjectsPage: React.FC = () => {
   const {
     projects, tasks, entries,
     addProject, editProject, archiveProject, restoreProject,
-    addTask, deleteTask, loadTasksForProject,
+    addTask, deleteTask, restoreTask, loadTasksForProject,
   } = useData();
 
   const [scope, setScope] = useState<Scope>("active");
@@ -80,6 +80,8 @@ export const ProjectsPage: React.FC = () => {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   /** The expanded project whose whole task list is unfolded. */
   const [allTasksFor, setAllTasksFor] = useState<string | null>(null);
+  /** The expanded project whose archived tasks are listed. */
+  const [archivedFor, setArchivedFor] = useState<string | null>(null);
   const [visible, setVisible] = useState(PAGE_SIZE);
   const toast = useToast();
   const [draft, setDraft] = useState<FormDraft | null>(null);
@@ -145,6 +147,18 @@ export const ProjectsPage: React.FC = () => {
     return map;
   }, [tasks]);
 
+  // Archived tasks stay out of every count and picker; they are listed only
+  // when asked for, so one archived by mistake can be brought back.
+  const archivedTasksByProject = useMemo(() => {
+    const map = new Map<string, Task[]>();
+    for (const task of tasks) {
+      if (task.isActive) continue;
+      if (!map.has(task.projectId)) map.set(task.projectId, []);
+      map.get(task.projectId)!.push(task);
+    }
+    return map;
+  }, [tasks]);
+
   const activeCount = projects.filter((p) => p.isActive).length;
   const archivedCount = projects.length - activeCount;
 
@@ -178,6 +192,7 @@ export const ProjectsPage: React.FC = () => {
     // Every open or close starts folded — including reopening the project
     // that was unfolded, after visiting another one.
     setAllTasksFor(null);
+    setArchivedFor(null);
     setExpandedId((current) => {
       if (current === projectId) return null;
       loadTasksForProject(projectId);
@@ -312,6 +327,7 @@ export const ProjectsPage: React.FC = () => {
               const projectTasks = (tasksByProject.get(project.id) ?? [])
                 .slice()
                 .sort((a, b) => (minutesByTask.get(b.id) ?? 0) - (minutesByTask.get(a.id) ?? 0));
+              const archivedTasks = archivedTasksByProject.get(project.id) ?? [];
               return (
                 <React.Fragment key={project.id}>
                   <button
@@ -349,16 +365,16 @@ export const ProjectsPage: React.FC = () => {
                         <div key={task.id} className="projects__task">
                           <span className="projects__task-name">{task.name}</span>
                           <span className="projects__task-hours">{formatMinutes(minutesByTask.get(task.id) ?? 0)}</span>
-                          {/* Deleting a task deactivates the record — the name
+                          {/* Archiving a task deactivates the record — the name
                               still has to resolve on every historical entry
                               that used it. */}
                           <button
                             type="button"
                             className="projects__task-remove"
                             onClick={() => deleteTask(task)}
-                            aria-label={`Delete ${task.name}`}
+                            aria-label={`Archive ${task.name}`}
                           >
-                            Delete
+                            Archive
                           </button>
                         </div>
                       ))}
@@ -396,6 +412,30 @@ export const ProjectsPage: React.FC = () => {
                           New task
                         </button>
                       )}
+                      {archivedTasks.length > 0 && (
+                        <button
+                          type="button"
+                          className="projects__task-more projects__task-more--action"
+                          aria-expanded={archivedFor === project.id}
+                          onClick={() => setArchivedFor((cur) => (cur === project.id ? null : project.id))}
+                        >
+                          {archivedFor === project.id ? "Hide" : "Show"} {archivedTasks.length} archived {archivedTasks.length === 1 ? "task" : "tasks"}
+                        </button>
+                      )}
+                      {archivedFor === project.id && archivedTasks.map((task) => (
+                        <div key={task.id} className="projects__task">
+                          <span className="projects__task-name t-secondary">{task.name}</span>
+                          <span className="projects__task-hours">{formatMinutes(minutesByTask.get(task.id) ?? 0)}</span>
+                          <button
+                            type="button"
+                            className="projects__task-remove"
+                            onClick={() => restoreTask(task).catch(() => { /* toasted by hook */ })}
+                            aria-label={`Restore ${task.name}`}
+                          >
+                            Restore
+                          </button>
+                        </div>
+                      ))}
                       <div className="projects__task-more" style={{ display: "flex", gap: 16 }}>
                         <button
                           type="button"

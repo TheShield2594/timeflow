@@ -35,6 +35,7 @@ export function makeDataApi(overrides: Partial<DataApi> = {}): DataApi {
     restoreProject: noop,
     addTask: (async () => ({}) as Task),
     deleteTask: noop,
+    restoreTask: noop,
     renameTask: noop,
     loadTasksForProject: () => { /* no lazy loading in tests */ },
     ...overrides,

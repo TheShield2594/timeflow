@@ -165,7 +165,7 @@ export function useUndoableMutations({
     }
     // Only saved tasks get this far — deleteTask refuses a task whose id is
     // still pending — so there's no recreate-instead case to handle.
-    toast("Task deleted.", "info", {
+    toast("Task archived.", "info", {
       label: "Undo",
       onAction: () => { restoreTask(task).catch(() => { /* toasted by hook */ }); },
     });

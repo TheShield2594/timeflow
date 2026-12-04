@@ -65,6 +65,8 @@ export interface DataApi {
   addTask: (data: Omit<Task, "id">) => Promise<Task>;
   /** Deactivates, then offers Undo. */
   deleteTask: (task: Task) => Promise<void>;
+  /** Reactivates an archived task — the same record, so history keeps its name. */
+  restoreTask: (task: Task) => Promise<void>;
   renameTask: (task: Task, newName: string) => Promise<void>;
   loadTasksForProject: (projectId: string) => void;
 }
@@ -106,12 +108,12 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     isolationBreach,
     createEntry, editEntry: undoable.editEntry, deleteEntry: undoable.deleteEntry, refreshEntries: refresh,
     addProject, editProject, archiveProject: undoable.archiveProject, restoreProject,
-    addTask, deleteTask: undoable.deleteTask, renameTask, loadTasksForProject,
+    addTask, deleteTask: undoable.deleteTask, restoreTask, renameTask, loadTasksForProject,
   }), [
     entries, projects, tasks, loading, isFetching, covered, loadFailed, isolationBreach,
     createEntry, refresh, undoable,
     addProject, editProject, restoreProject,
-    addTask, renameTask, loadTasksForProject,
+    addTask, restoreTask, renameTask, loadTasksForProject,
   ]);
 
   return <DataApiProvider value={value}>{children}</DataApiProvider>;
