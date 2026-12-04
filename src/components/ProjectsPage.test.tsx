@@ -258,8 +258,8 @@ describe("ProjectsPage long task lists (#190)", () => {
     expect(screen.getByText("Task 8")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /more task/ })).toBeNull();
 
-    // Reachable is the point: the last task can be removed from here.
-    fireEvent.click(screen.getByRole("button", { name: "Delete Task 8" }));
+    // Reachable is the point: the last task can be archived from here.
+    fireEvent.click(screen.getByRole("button", { name: "Archive Task 8" }));
     expect(deleteTask).toHaveBeenCalledWith(many[7]);
   });
 
@@ -273,5 +273,25 @@ describe("ProjectsPage long task lists (#190)", () => {
     expect(screen.queryByText("Task 8")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Show 3 more tasks" }));
     expect(screen.getByText("Task 8")).toBeTruthy();
+  });
+});
+
+describe("ProjectsPage archived tasks", () => {
+  const withArchived: Task[] = [
+    { id: "a1", projectId: "p1", name: "Live task", isActive: true },
+    { id: "a2", projectId: "p1", name: "Old task", isActive: false },
+  ];
+
+  it("keeps archived tasks out of the list and the count until asked, then restores one", () => {
+    const restoreTask = vi.fn(async () => {});
+    renderPage({ tasks: withArchived, restoreTask });
+    fireEvent.click(screen.getByRole("button", { name: /Alpha/ }));
+    expect(screen.queryByText("Old task")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Show 1 archived task" }));
+    expect(screen.getByText("Old task")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Restore Old task" }));
+    expect(restoreTask).toHaveBeenCalledWith(withArchived[1]);
   });
 });
