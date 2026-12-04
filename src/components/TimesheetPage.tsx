@@ -20,6 +20,8 @@ import { RoundingSelect } from "./RoundingSelect";
 import { SegmentedControl } from "./SegmentedControl";
 import { FloatingActionBar } from "./FloatingActionBar";
 import { Pill } from "./Pill";
+import { JiraLink } from "./JiraLink";
+import { jiraTicketUrl } from "../utils/jira";
 
 const PRESETS: RangePreset[] = ["thisWeek", "lastWeek", "month", "custom"];
 const INITIAL_VISIBLE_DAYS = 30;
@@ -212,10 +214,12 @@ export const TimesheetPage: React.FC<Props> = ({ workingHours, onGoToProjects })
   const visible = days.slice(0, visibleDays);
   const hidden = days.length - visible.length;
 
+  // A ticket that can be a link is drawn as one, after the subtitle, so it is
+  // left out of the text here rather than shown twice.
   const subtitleFor = (entry: TimeEntry): string => {
     const project = projectById.get(entry.projectId)?.name ?? "Unassigned";
     const task = byId(taskById, entry.taskId)?.name;
-    const ticket = entry.jiraTicket;
+    const ticket = jiraTicketUrl(entry.jiraTicket) ? undefined : entry.jiraTicket;
     return [project, task, ticket].filter(Boolean).join(" · ");
   };
 
@@ -333,6 +337,9 @@ export const TimesheetPage: React.FC<Props> = ({ workingHours, onGoToProjects })
                         </>
                       }
                       subtitle={entry.description ? subtitleFor(entry) : undefined}
+                      subtitleLink={entry.jiraTicket && jiraTicketUrl(entry.jiraTicket)
+                        ? <JiraLink ticket={entry.jiraTicket} />
+                        : undefined}
                       // From instants, never `now − start` as two minutes-of-day:
                       // that read 0m for a timer started before midnight and an
                       // hour out across a DST change (#186, the #87 class).

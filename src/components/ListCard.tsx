@@ -30,6 +30,8 @@ interface RowProps {
   valueAccent?: boolean;
   onClick?: () => void;
   ariaLabel?: string;
+  /** A link shown after the subtitle. Needs the row to stay clickable, see below. */
+  subtitleLink?: React.ReactNode;
 }
 
 /**
@@ -40,14 +42,20 @@ interface RowProps {
  * because they are how the entry is filed rather than what it was.
  */
 export const ListRow: React.FC<RowProps> = ({
-  color, mark, title, subtitle, value, meta, action, valueAccent, onClick, ariaLabel,
+  color, mark, title, subtitle, value, meta, action, valueAccent, onClick, ariaLabel, subtitleLink,
 }) => {
   const body = (
     <>
       {mark ?? <span className="dot" style={{ "--pc": color || DEFAULT_PROJECT_COLOR } as React.CSSProperties} />}
       <span className="list-row__main">
         <span className="list-row__title">{title}</span>
-        {subtitle !== undefined && <span className="list-row__sub">{subtitle}</span>}
+        {(subtitle !== undefined || subtitleLink) && (
+          <span className="list-row__sub">
+            {subtitle}
+            {subtitle !== undefined && subtitleLink ? " · " : null}
+            {subtitleLink}
+          </span>
+        )}
       </span>
       {action ?? (
         <span className="list-row__right">
@@ -59,6 +67,16 @@ export const ListRow: React.FC<RowProps> = ({
   );
 
   if (!onClick) return <div className="list-row">{body}</div>;
+  // A link can't live inside a <button>, so a row carrying one is a div with
+  // the button stretched across it underneath; the link sits above that.
+  if (subtitleLink) {
+    return (
+      <div className="list-row list-row--hover">
+        <button type="button" className="list-row__hit" onClick={onClick} aria-label={ariaLabel} />
+        {body}
+      </div>
+    );
+  }
   return (
     <button type="button" className="list-row" onClick={onClick} aria-label={ariaLabel}>
       {body}

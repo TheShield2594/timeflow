@@ -13,6 +13,7 @@ import type { WorkingHours } from "../hooks/useWorkingHours";
 import { DayBar } from "./DayBar";
 import { Sheet } from "./Sheet";
 import { Pill } from "./Pill";
+import { jiraTicketUrl } from "../utils/jira";
 
 export interface EntryDraft {
   date: string;
@@ -614,6 +615,16 @@ export const EntrySheet: React.FC<Props> = ({
               onChange={(e) => set({ jiraTicket: e.target.value })}
               maxLength={50}
             />
+            {jiraTicketUrl(draft.jiraTicket) && (
+              <a
+                className="jira-link t-footnote"
+                href={jiraTicketUrl(draft.jiraTicket)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Open in Jira
+              </a>
+            )}
           </span>
         </div>
       </div>
