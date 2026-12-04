@@ -131,6 +131,12 @@ describe("exportToCSV", () => {
     expect(row).toContain('"Acme, Inc"');
   });
 
+  it("ends each row with the user's id, so two people with one name stay distinct", async () => {
+    const [header, row] = (await capture([entry])).replace("\uFEFF", "").split("\n");
+    expect(header.endsWith(",User,User ID")).toBe(true);
+    expect(row.endsWith(`,${entry.userDisplayName},${entry.userId}`)).toBe(true);
+  });
+
   it("applies the chosen rounding to the duration columns only", async () => {
     const exact = (await capture([entry], "exact")).split("\n")[1];
     const rounded = (await capture([entry], "up15")).split("\n")[1];

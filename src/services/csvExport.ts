@@ -83,6 +83,9 @@ export function exportToCSV(
     "Jira Ticket",
     "Ratio",
     "User",
+    // Last, so no existing column moves for whatever already reads this file.
+    // Two reports can share a display name; the id is what tells them apart.
+    "User ID",
   ];
 
   const rows = entries
@@ -114,6 +117,7 @@ export function exportToCSV(
         escapeCSV(e.jiraTicket),
         escapeCSV(e.ratio),
         escapeCSV(e.userDisplayName),
+        escapeCSV(e.userId),
       ].join(",");
     });
 

@@ -143,13 +143,15 @@ export const TeamPage: React.FC<Props> = ({ teamContext }) => {
    *
    * `ownerName` (not `userDisplayName`) is the reliable per-row owner — see
    * teamService's FormattedValue-annotation fallback — so the CSV's "User"
-   * column reflects who actually logged each row.
+   * column reflects who actually logged each row. The same goes for the id:
+   * `ownerId` is the `ownerid` the server resolved, where `userId` is the
+   * stamped `ever_userid` that older rows may not carry.
    */
   const exportEntries = useMemo(() => {
     const visible = new Set(scoped.map((row) => row.id));
     return entries
       .filter((e) => e.ownerId && visible.has(e.ownerId))
-      .map((e) => ({ ...e, userDisplayName: e.ownerName }));
+      .map((e) => ({ ...e, userDisplayName: e.ownerName, userId: e.ownerId! }));
   }, [entries, scoped]);
 
   const handleExport = () =>

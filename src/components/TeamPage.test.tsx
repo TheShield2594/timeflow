@@ -204,6 +204,17 @@ describe("TeamPage export controls", () => {
     expect(csv).toContain("User One");
   });
 
+  it("identifies each row by owner id, even when the stamped user id is missing", async () => {
+    // Two reports can share a display name; the id is what tells them apart.
+    getTeamTimeEntries.mockResolvedValue([entry({ userId: "" })]);
+    renderTeam();
+    await screen.findByText("Avery Example");
+
+    const [header, row] = (await captureExport()).replace("\uFEFF", "").trim().split("\n");
+    expect(header.endsWith(",User,User ID")).toBe(true);
+    expect(row.endsWith(",Avery Example,su-r1")).toBe(true);
+  });
+
   it("remembers the chosen rounding rule as its own device preference, separate from Reports", async () => {
     getTeamTimeEntries.mockResolvedValue([entry({})]);
     renderTeam();
