@@ -54,4 +54,34 @@ describe("Sheet dismissal", () => {
     window.dispatchEvent(event);
     expect(onClose).not.toHaveBeenCalled();
   });
+
+  it("lets only the topmost sheet answer Esc (#191)", () => {
+    const under = vi.fn();
+    const over = vi.fn();
+    render(
+      <>
+        <Sheet label="Under" onClose={under}><input aria-label="A" /></Sheet>
+        <Sheet label="Over" onClose={over}><input aria-label="B" /></Sheet>
+      </>
+    );
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(over).toHaveBeenCalledTimes(1);
+    expect(under).not.toHaveBeenCalled();
+  });
+
+  it("hands Esc back to the sheet underneath once the top one is gone", () => {
+    const under = vi.fn();
+    const ui = (top: boolean) => (
+      <>
+        <Sheet label="Under" onClose={under}><input aria-label="A" /></Sheet>
+        {top && <Sheet label="Over" onClose={() => {}} requireChoice><input aria-label="B" /></Sheet>}
+      </>
+    );
+    const { rerender } = render(ui(true));
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(under).not.toHaveBeenCalled();
+    rerender(ui(false));
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(under).toHaveBeenCalledTimes(1);
+  });
 });

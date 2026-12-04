@@ -205,6 +205,11 @@ const AppContent: React.FC<{ theme: Theme; onToggleTheme: () => void; userName: 
       // Shift isn't checked: on some international layouts "." is only
       // reachable via Shift, so rejecting it there made the shortcut dead.
       if (e.key !== "." || !(e.ctrlKey || e.metaKey) || e.altKey) return;
+      // Inert behind a sheet: it would start or stop the timer under the
+      // must-choose idle prompt, or under an edit sheet holding typed work
+      // (#191). Checked before preventDefault so the browser keeps its own
+      // meaning for the chord there.
+      if (document.querySelector('[aria-modal="true"]')) return;
       e.preventDefault();
       // One press, one toggle. Without this a chord held past the OS repeat
       // delay alternated start and stop and filed a 0-minute entry per pair.
