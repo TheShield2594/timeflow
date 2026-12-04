@@ -219,6 +219,24 @@ describe("--decor usage", () => {
   });
 });
 
+describe("project colour is never text", () => {
+  // Colour is data: a project's colour appears on its dots, bars and blocks.
+  // A text colour mixed from it is a third reading colour whose contrast
+  // depends on which palette entry the project picked — the calendar titles
+  // sat near 2.8:1 for the lighter ones (#200) — and no token test can see it.
+  it("no rule sets a foreground colour from --pc", () => {
+    const offenders = declarationRules
+      .filter((r) => /(^|[^-])color\s*:[^;]*var\(--pc\b/.test(r.body))
+      .map((r) => r.selector);
+    expect(offenders).toEqual([]);
+  });
+
+  it("a field named only by its placeholder keeps that placeholder readable", () => {
+    const rule = declarationRules.find((r) => r.selector === ".field-row__input::placeholder");
+    expect(rule?.body).toContain("var(--label-secondary)");
+  });
+});
+
 describe("--dim-display usage", () => {
   // "The idle clock at 96px only" is not a comment anybody can enforce by
   // reading. One reference is the whole rule: a second use is by definition

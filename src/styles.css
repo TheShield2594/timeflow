@@ -666,7 +666,10 @@ button.day-bar__seg--gap:hover { background: color-mix(in srgb, var(--warn) 30%,
   background: transparent; border: 0; border-radius: var(--radius-control);
   font-size: 17px; color: var(--label);
 }
-.field-row__input::placeholder { color: var(--decor); }
+/* Ratio and Jira Ticket have no visible label — the placeholder is the only
+   thing naming them — so it is text someone has to read, and --decor is
+   exactly the colour that never carries text (#200). */
+.field-row__input::placeholder { color: var(--label-secondary); }
 .field-row__input:hover { background: color-mix(in srgb, var(--label) 4%, transparent); }
 .field-row__select {
   height: 34px; min-height: 34px; padding: 0 4px; max-width: 100%;
@@ -1050,10 +1053,12 @@ input.timer-hero__desc::placeholder { color: var(--label-secondary); }
 .cal-entry--moving { cursor: grabbing; opacity: 0.4; }
 .cal-entry__name {
   font-size: 13px; line-height: 17px; font-weight: 600;
-  color: color-mix(in srgb, var(--pc-lift-with) var(--pc-lift), var(--pc));
+  /* --label, not a tint of the project colour: a tint is a third text colour,
+     and for the lighter palette entries it fell to about 2.8:1. The project
+     is already carried by the block's edge and fill (#200). */
+  color: var(--label);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-:root:not([data-theme="dark"]) .cal-entry__name { color: color-mix(in srgb, var(--pc) 76%, var(--label)); }
 .cal-entry__task, .cal-entry__time {
   font-size: 12px; line-height: 16px; color: var(--label-secondary);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
