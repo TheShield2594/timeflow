@@ -32,6 +32,13 @@ interface RowProps {
   ariaLabel?: string;
   /** A link shown after the subtitle. Needs the row to stay clickable, see below. */
   subtitleLink?: React.ReactNode;
+  /**
+   * A hover/focus action beside the number — "Continue" on an entry. Only
+   * offered on a clickable row: it is revealed by the same hover that
+   * promises the row opens, and it needs the hit-button layout below so a
+   * button never sits inside a button.
+   */
+  hoverAction?: { label: string; onClick: () => void; disabled?: boolean; ariaLabel?: string };
 }
 
 /**
@@ -42,7 +49,7 @@ interface RowProps {
  * because they are how the entry is filed rather than what it was.
  */
 export const ListRow: React.FC<RowProps> = ({
-  color, mark, title, subtitle, value, meta, action, valueAccent, onClick, ariaLabel, subtitleLink,
+  color, mark, title, subtitle, value, meta, action, valueAccent, onClick, ariaLabel, subtitleLink, hoverAction,
 }) => {
   const body = (
     <>
@@ -69,11 +76,22 @@ export const ListRow: React.FC<RowProps> = ({
   if (!onClick) return <div className="list-row">{body}</div>;
   // A link can't live inside a <button>, so a row carrying one is a div with
   // the button stretched across it underneath; the link sits above that.
-  if (subtitleLink) {
+  if (subtitleLink || hoverAction) {
     return (
       <div className="list-row list-row--hover">
         <button type="button" className="list-row__hit" onClick={onClick} aria-label={ariaLabel} />
         {body}
+        {hoverAction && (
+          <button
+            type="button"
+            className="list-row__continue"
+            onClick={hoverAction.onClick}
+            disabled={hoverAction.disabled}
+            aria-label={hoverAction.ariaLabel ?? hoverAction.label}
+          >
+            {hoverAction.label}
+          </button>
+        )}
       </div>
     );
   }

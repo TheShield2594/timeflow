@@ -157,7 +157,7 @@ const PageContent: React.FC<Props> = ({
 
   if (page === "timesheet") {
     return (
-      <Timesheet workingHours={workingHours} onGoToProjects={onGoToProjects} />
+      <Timesheet workingHours={workingHours} onGoToProjects={onGoToProjects} onContinue={onContinue} timerBusy={timerBusy} />
     );
   }
 

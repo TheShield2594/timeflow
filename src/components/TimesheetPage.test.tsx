@@ -60,7 +60,7 @@ function entry(over: Partial<TimeEntry> & { id: string; date: string }): TimeEnt
  */
 function renderPage(entries: TimeEntry[], opts: { from?: string; to?: string } = {}) {
   const result = renderWithData(
-    <TimesheetPage workingHours={TEST_WORKING_HOURS} />,
+    <TimesheetPage workingHours={TEST_WORKING_HOURS} onContinue={vi.fn()} timerBusy={false} />,
     { entries, projects },
   );
   fireEvent.click(screen.getByRole("radio", { name: "Custom" }));
@@ -214,12 +214,37 @@ describe("TimesheetPage untracked gaps", () => {
     expect(within(gapRow).getByRole("button", { name: "Fill it" })).toBeTruthy();
   });
 
+  it("continues any finished entry from its row, unless the timer is busy", () => {
+    const date = daysAgo(1);
+    const e = entry({ id: "a", date, description: "Standup" });
+    const onContinue = vi.fn();
+    const { unmount } = renderWithData(
+      <TimesheetPage workingHours={TEST_WORKING_HOURS} onContinue={onContinue} timerBusy={false} />,
+      { entries: [e], projects },
+    );
+    fireEvent.click(screen.getByRole("radio", { name: "Custom" }));
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: daysAgo(40) } });
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: today } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(onContinue).toHaveBeenCalledWith(expect.objectContaining({ id: "a" }));
+    unmount();
+
+    renderWithData(
+      <TimesheetPage workingHours={TEST_WORKING_HOURS} onContinue={onContinue} timerBusy />,
+      { entries: [e], projects },
+    );
+    fireEvent.click(screen.getByRole("radio", { name: "Custom" }));
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: daysAgo(40) } });
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: today } });
+    expect((screen.getByRole("button", { name: "Continue" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it("opens a blank sheet on the gap when 'Fill it' is pressed inside an edit", async () => {
     // The sheet seeds its form once. Unkeyed, the swap to "create" kept the
     // edited entry's description and times, and Save filed a copy of it.
     const date = daysAgo(1);
     const createEntry = vi.fn().mockResolvedValue({});
-    renderWithData(<TimesheetPage workingHours={TEST_WORKING_HOURS} />, {
+    renderWithData(<TimesheetPage workingHours={TEST_WORKING_HOURS} onContinue={vi.fn()} timerBusy={false} />, {
       entries: [entry({ id: "a", date, description: "Standup", startTime: `${date}T08:00:00`, endTime: `${date}T10:00:00`, durationMinutes: 120 })],
       projects,
       createEntry,
@@ -228,7 +253,7 @@ describe("TimesheetPage untracked gaps", () => {
     fireEvent.change(screen.getByLabelText("From"), { target: { value: daysAgo(40) } });
     fireEvent.change(screen.getByLabelText("To"), { target: { value: today } });
 
-    fireEvent.click(screen.getByText("Standup"));
+    fireEvent.click(screen.getByRole("button", { name: "Edit Standup" }));
     const sheet = screen.getByRole("dialog");
     expect((within(sheet).getByLabelText("Description") as HTMLInputElement).value).toBe("Standup");
 
@@ -245,7 +270,7 @@ describe("TimesheetPage untracked gaps", () => {
     // the draft it opened on. A key built from those two didn't change, and
     // the form went on showing noon–6 PM.
     const date = daysAgo(1);
-    renderWithData(<TimesheetPage workingHours={TEST_WORKING_HOURS} />, {
+    renderWithData(<TimesheetPage workingHours={TEST_WORKING_HOURS} onContinue={vi.fn()} timerBusy={false} />, {
       entries: [entry({ id: "a", date, description: "Standup", startTime: `${date}T08:00:00`, endTime: `${date}T10:00:00`, durationMinutes: 120 })],
       projects,
     });
@@ -284,7 +309,7 @@ describe("TimesheetPage empty states", () => {
   it("steers a first-run user with no projects to Projects, not to a dead-end sheet", () => {
     const onGoToProjects = vi.fn();
     renderWithData(
-      <TimesheetPage workingHours={TEST_WORKING_HOURS} onGoToProjects={onGoToProjects} />,
+      <TimesheetPage workingHours={TEST_WORKING_HOURS} onGoToProjects={onGoToProjects} onContinue={vi.fn()} timerBusy={false} />,
       { entries: [], projects: [] },
     );
 
@@ -294,7 +319,7 @@ describe("TimesheetPage empty states", () => {
 
   it("names the last entry rather than saying 'no data'", () => {
     renderWithData(
-      <TimesheetPage workingHours={TEST_WORKING_HOURS} />,
+      <TimesheetPage workingHours={TEST_WORKING_HOURS} onContinue={vi.fn()} timerBusy={false} />,
       { entries: [entry({ id: "old", date: daysAgo(200) })], projects },
     );
     expect(screen.getByText(/Your last entry was/)).toBeTruthy();
@@ -353,7 +378,7 @@ describe("TimesheetPage running row (#186)", () => {
     // Tuesday 00:45; the timer has run since 23:30 on Monday.
     vi.useFakeTimers({ now: new Date("2026-03-10T00:45:00"), shouldAdvanceTime: true });
     renderWithData(
-      <TimesheetPage workingHours={TEST_WORKING_HOURS} />,
+      <TimesheetPage workingHours={TEST_WORKING_HOURS} onContinue={vi.fn()} timerBusy={false} />,
       { entries: [running("2026-03-09", new Date("2026-03-09T23:30:00").toISOString())], projects },
     );
     expect(screen.getAllByText("1h 15m").length).toBeGreaterThan(0);
@@ -363,7 +388,7 @@ describe("TimesheetPage running row (#186)", () => {
     // New York, 8 March 2026: 01:00 → 04:00 on the clock is two real hours.
     vi.useFakeTimers({ now: new Date("2026-03-08T04:00:00"), shouldAdvanceTime: true });
     renderWithData(
-      <TimesheetPage workingHours={TEST_WORKING_HOURS} />,
+      <TimesheetPage workingHours={TEST_WORKING_HOURS} onContinue={vi.fn()} timerBusy={false} />,
       { entries: [running("2026-03-08", new Date("2026-03-08T01:00:00").toISOString())], projects },
     );
     expect(screen.getAllByText("2h").length).toBeGreaterThan(0);

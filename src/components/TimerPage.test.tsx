@@ -151,6 +151,26 @@ describe("TimerPage day", () => {
     expect(onContinue).toHaveBeenCalledWith(expect.objectContaining({ id: "y" }));
   });
 
+  it("opens today's finished entries in the edit sheet, and continues them from a hover action", () => {
+    const { onContinue } = renderTimer({}, { entries: [entry({ id: "a", description: "Standup" })] });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(onContinue).toHaveBeenCalledWith(expect.objectContaining({ id: "a" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit Standup" }));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
+  it("puts recent project · task pairs at the top of the picker and drafts both", () => {
+    const { onDraftChange } = renderTimer({}, {
+      entries: [entry({ id: "a", taskId: "t1" })],
+      tasks: [{ id: "t1", projectId: "p1", name: "Review", isActive: true }],
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Project/ }));
+    const options = screen.getAllByRole("option");
+    expect(options[0].textContent).toMatch(/ · Review$/);
+    fireEvent.click(options[0]);
+    expect(onDraftChange).toHaveBeenCalledWith({ projectId: "p1", taskId: "t1" });
+  });
+
   it("teaches the gesture rather than saying 'no data'", () => {
     renderTimer();
     expect(screen.getByText("Nothing logged today")).toBeTruthy();

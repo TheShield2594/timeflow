@@ -6,6 +6,10 @@ export interface DropdownOption<T extends string> {
   /** A leading dot in the project's own colour. Colour is data: only pass this
    *  for a value whose colour *means* something (a project), never as decoration. */
   color?: string;
+  /** Draws a rule under this option — how a short "recent" block is set apart
+   *  from the full list without a heading row, which would break the
+   *  option-index arithmetic the keyboard handling relies on. */
+  dividerAfter?: boolean;
 }
 
 interface DropdownProps<T extends string> {
@@ -239,7 +243,7 @@ function DropdownInner<T extends string>(
               id={`${baseId}-opt-${index}`}
               role="option"
               aria-selected={option.value === value}
-              className={`dropdown__option${index === activeIndex ? " dropdown__option--active" : ""}`}
+              className={`dropdown__option${index === activeIndex ? " dropdown__option--active" : ""}${option.dividerAfter ? " dropdown__option--divided" : ""}`}
               onMouseEnter={() => setActiveIndex(index)}
               onClick={() => commit(index)}
             >

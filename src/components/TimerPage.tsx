@@ -15,12 +15,13 @@ import {
 import { findUntrackedGaps } from "../utils/gaps";
 import { DEFAULT_PROJECT_COLOR } from "../utils/colors";
 import { indexById } from "../utils/entityIndex";
+import { recentPairs } from "../utils/recents";
 import { DayBar } from "./DayBar";
 import { Dropdown } from "./Dropdown";
 import { ListCard, ListRow } from "./ListCard";
 import { WeekRail } from "./WeekRail";
 import { Pill } from "./Pill";
-import { EntrySheet, draftForSpan, type EntryDraft, type EntrySaveData } from "./EntrySheet";
+import { EntrySheet, draftForEntry, draftForSpan, type EntryDraft, type EntrySaveData } from "./EntrySheet";
 
 /** Minutes since local midnight, re-read once a minute so the day bar's
  *  running segment and the gap search stay current without a 1Hz tick. */
@@ -53,8 +54,13 @@ function spokenDuration(totalSeconds: number): string {
 
 export interface TimerDraft {
   projectId: string;
+  /** Set only by picking a recent project · task pair; null otherwise. The
+   *  timer still never asks you to name a task before the work. */
+  taskId?: string | null;
   description: string;
 }
+
+const recentKey = (projectId: string, taskId: string) => `recent:${projectId}|${taskId}`;
 
 interface Props {
   timer: TimerState;
@@ -91,7 +97,7 @@ export const TimerPage: React.FC<Props> = ({
   focusProjectNonce, targetHours, onSetTarget, workingHours, onContinue,
   timerBusy, onGoToProjects, shortcutHint,
 }) => {
-  const { entries, projects, tasks, createEntry, loadTasksForProject, addTask } = useData();
+  const { entries, projects, tasks, createEntry, editEntry, deleteEntry, loadTasksForProject, addTask } = useData();
   const entriesOnDate = useEntriesOnDate();
   const today = useToday();
   const nowMinutes = useNowMinutes();
@@ -105,7 +111,9 @@ export const TimerPage: React.FC<Props> = ({
   const elapsed = timer.pendingStopAt && timer.startTime
     ? Math.max(0, Math.round((new Date(timer.pendingStopAt).getTime() - new Date(timer.startTime).getTime()) / 1000))
     : running;
-  const [sheet, setSheet] = useState<EntryDraft | null>(null);
+  // `id` set = editing that entry; unset = logging past time. Same sheet as the
+  // Timesheet's, so a row opens the same way on both pages.
+  const [sheet, setSheet] = useState<{ draft: EntryDraft; id?: string } | null>(null);
   const [needsProject, setNeedsProject] = useState(false);
   const projectRef = useRef<HTMLButtonElement>(null);
 
@@ -176,14 +184,28 @@ export const TimerPage: React.FC<Props> = ({
     return task ? `${project} · ${task}` : project;
   };
 
+  const recents = useMemo(() => recentPairs(entries, projects, tasks), [entries, projects, tasks]);
+  const pickerOptions = useMemo(() => {
+    const dot = (id: string) => projectById.get(id)?.color || DEFAULT_PROJECT_COLOR;
+    const recent = recents.map((r, i) => ({
+      value: recentKey(r.projectId, r.taskId),
+      label: r.label,
+      color: dot(r.projectId),
+      dividerAfter: i === recents.length - 1,
+    }));
+    const all = projects.filter((p) => p.isActive).map((p) => ({ value: p.id, label: p.name, color: dot(p.id) }));
+    return [...recent, ...all];
+  }, [recents, projects, projectById]);
+
   const openSheet = (startMin: number, endMin: number) =>
-    setSheet(draftForSpan(today, startMin, endMin, draft.projectId || timer.projectId || ""));
+    setSheet({ draft: draftForSpan(today, startMin, endMin, draft.projectId || timer.projectId || "") });
 
   const dateLabel = new Date(`${today}T00:00:00`).toLocaleDateString(DATE_LOCALE, {
     weekday: "long", day: "numeric", month: "long",
   });
 
-  const handleSheetSave = async (data: EntrySaveData) => createEntry(data);
+  const handleSheetSave = async (data: EntrySaveData, opts?: { undoable?: boolean }) =>
+    sheet?.id ? editEntry(sheet.id, data, opts) : createEntry(data);
 
   return (
     <>
@@ -244,17 +266,15 @@ export const TimerPage: React.FC<Props> = ({
                   variant="chip"
                   ariaLabel="Project"
                   placeholder="Pick a project"
-                  value={draft.projectId}
-                  onChange={(projectId) => {
-                    onDraftChange({ projectId });
+                  value={draft.projectId && draft.taskId ? recentKey(draft.projectId, draft.taskId) : draft.projectId}
+                  onChange={(picked) => {
+                    const pair = recents.find((r) => recentKey(r.projectId, r.taskId) === picked);
+                    const projectId = pair ? pair.projectId : picked;
+                    onDraftChange({ projectId, taskId: pair ? pair.taskId : null });
                     setNeedsProject(false);
                     if (projectId) loadTasksForProject(projectId);
                   }}
-                  options={projects.filter((p) => p.isActive).map((p) => ({
-                    value: p.id,
-                    label: p.name,
-                    color: p.color || DEFAULT_PROJECT_COLOR,
-                  }))}
+                  options={pickerOptions}
                 />
                 <input
                   className="timer-hero__desc-input"
@@ -327,6 +347,9 @@ export const TimerPage: React.FC<Props> = ({
                       subtitle={entry.description ? subtitleFor(entry) : undefined}
                       value={formatMinutes(entry.durationMinutes ?? 0)}
                       meta={`${clockAt(minutesOfDay(entry.startTime))} – ${entry.endTime ? clockAt(minutesOfDay(entry.endTime)) : "…"}`}
+                      onClick={() => setSheet({ draft: draftForEntry(entry), id: entry.id })}
+                      ariaLabel={`Edit ${entry.description || subtitleFor(entry)}`}
+                      hoverAction={{ label: "Continue", onClick: () => onContinue(entry), disabled: timerBusy }}
                     />
                   ))}
                 </ListCard>
@@ -402,15 +425,18 @@ export const TimerPage: React.FC<Props> = ({
 
       {sheet && (
         <EntrySheet
-          mode="create"
-          initial={sheet}
+          key={sheet.id ?? "new"}
+          mode={sheet.id ? "edit" : "create"}
+          initial={sheet.draft}
+          entryId={sheet.id}
           projects={projects}
           tasks={tasks}
           entriesOnDate={entriesOnDate}
           workingHours={workingHours}
           nowMinutes={nowMinutes}
           onSave={handleSheetSave}
-          onCreateRemainder={handleSheetSave}
+          onCreateRemainder={createEntry}
+          onDelete={sheet.id ? () => { deleteEntry(sheet.id!); setSheet(null); } : undefined}
           onClose={() => setSheet(null)}
           onLoadTasksForProject={loadTasksForProject}
           onAddTask={addTask}

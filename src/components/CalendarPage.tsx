@@ -314,6 +314,10 @@ const UntrackedGapBlock = React.memo<GapBlockProps>(({ date, startMin, endMin, r
 });
 UntrackedGapBlock.displayName = "UntrackedGapBlock";
 
+// The grid is hidden by CSS at <=860px, so the list view has to take over at
+// the same width. It used to switch at 769, leaving 769–860 with neither.
+const CALENDAR_LIST_BELOW = 861;
+
 export const CalendarPage: React.FC<Props> = ({ workingHours }) => {
   const {
     entries, projects, tasks,
@@ -325,11 +329,11 @@ export const CalendarPage: React.FC<Props> = ({ workingHours }) => {
   const weekDays = useMemo(() => getWeekDays(anchor), [anchor]);
   const projectById = useMemo(() => indexById(projects), [projects]);
   const taskById = useMemo(() => indexById(tasks), [tasks]);
-  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 769);
+  const [isMobile, setIsMobile] = useState(() => window.innerWidth < CALENDAR_LIST_BELOW);
   const [mobileDay, setMobileDay] = useState(() => new Date());
 
   useEffect(() => {
-    const mq = window.matchMedia("(max-width: 768px)");
+    const mq = window.matchMedia(`(max-width: ${CALENDAR_LIST_BELOW - 1}px)`);
     const handler = (e: MediaQueryListEvent) => setIsMobile(e.matches);
     mq.addEventListener("change", handler);
     return () => mq.removeEventListener("change", handler);
@@ -875,7 +879,7 @@ export const CalendarPage: React.FC<Props> = ({ workingHours }) => {
       <div className="calendar__header">
         <div className="calendar__title-row">
           <div className="calendar__title-group">
-            <h1 className="calendar__title">{weekLabel}</h1>
+            <h1 className="calendar__title t-large-title">{weekLabel}</h1>
             <span className="calendar__week-total">{formatMinutes(weekTotal)}</span>
           </div>
           <div className="calendar__nav">
