@@ -12,6 +12,7 @@ import { FloatingActionBar } from "./FloatingActionBar";
 import { Sheet } from "./Sheet";
 import { Pill } from "./Pill";
 import { jiraTicketUrl } from "../utils/jira";
+import { DATE_LOCALE } from "../utils/dates";
 
 /**
  * The colours a project can be painted in — the Everence palette, and nothing
@@ -68,9 +69,14 @@ function emptyDraft(taken: Set<string>): FormDraft {
  * twelve times. A project is a row with a number on it; its tasks belong
  * under it, not in a box of their own.
  */
+/** "Sep 6" — the window the totals cover, named by its dates rather than by
+ *  how the app happened to fetch it. */
+const shortDay = (d: string) =>
+  new Date(`${d}T00:00:00`).toLocaleDateString(DATE_LOCALE, { month: "short", day: "numeric" });
+
 export const ProjectsPage: React.FC = () => {
   const {
-    projects, tasks, entries,
+    projects, tasks, entries, loadedRange,
     addProject, editProject, archiveProject, restoreProject,
     addTask, deleteTask, restoreTask, loadTasksForProject,
   } = useData();
@@ -320,7 +326,7 @@ export const ProjectsPage: React.FC = () => {
       ) : (
         <>
           <div className="t-group-label t-secondary" style={{ margin: "8px 0 10px" }}>
-            Hours in the loaded range
+            {loadedRange ? `Hours, ${shortDay(loadedRange.from)} – ${shortDay(loadedRange.to)}` : "Hours"}
           </div>
           <ListCard>
             {shown.map(({ project, minutes, taskCount }) => {

@@ -57,6 +57,9 @@ interface Props {
   workingHours: WorkingHours;
   /** Navigate to Projects — the first-run move when nothing exists yet. */
   onGoToProjects?: () => void;
+  /** Restart the timer from an entry — the shell owns the timer. */
+  onContinue: (entry: TimeEntry) => void;
+  timerBusy: boolean;
 }
 
 interface SheetState {
@@ -81,7 +84,7 @@ type Row =
  * a hole in it should read as a day with a hole in it, in the same column and
  * at the same weight as the work either side.
  */
-export const TimesheetPage: React.FC<Props> = ({ workingHours, onGoToProjects }) => {
+export const TimesheetPage: React.FC<Props> = ({ workingHours, onGoToProjects, onContinue, timerBusy }) => {
   const { entries, projects, tasks, rangeLoading, deleteEntry, editEntry, createEntry, loadTasksForProject, addTask } = useData();
   const entriesOnDate = useEntriesOnDate();
   const today = useToday();
@@ -262,7 +265,7 @@ export const TimesheetPage: React.FC<Props> = ({ workingHours, onGoToProjects })
         <div className="page__toolbar-right">
           <input
             className="search"
-            placeholder="Search descriptions, tasks, tickets"
+            placeholder="Search entries"
             aria-label="Search descriptions, tasks and tickets"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -352,6 +355,7 @@ export const TimesheetPage: React.FC<Props> = ({ workingHours, onGoToProjects })
                         : `${clockAt(minutesOfDay(entry.startTime))} – ${clockAt(minutesOfDay(entry.endTime!))}`}
                       onClick={running ? undefined : () => openSheet({ mode: "edit", draft: draftForEntry(entry), id: entry.id })}
                       ariaLabel={`Edit ${entry.description || subtitleFor(entry)}`}
+                      hoverAction={running ? undefined : { label: "Continue", onClick: () => onContinue(entry), disabled: timerBusy }}
                     />
                   );
                 })}

@@ -14,6 +14,7 @@ it isn't tracked.
 | # | Decision | Owner | Target | Tracked in |
 |---|---|---|---|---|
 | D-2 | Licence: the repo carries MIT while being a private, Everence-branded internal app | @TheShield2594 | — | *below* |
+| D-3 | `--accent` on things you can't act on: change the rule or the code | @TheShield2594 | — | [#202](https://github.com/TheShield2594/timeflow/issues/202) |
 
 D-1 (personal tasks) was settled on 2026-08-26 — see *Tasks are shared per
 project, deliberately* under Settled.
@@ -42,6 +43,23 @@ deliberately been left as-is**:
 Whoever owns the code (the employer, most likely — check the employment terms
 before deciding) should make this call. Record it here with a date, and update
 the README's Licence line to match.
+
+### D-3 — `--accent` on things you can't act on
+
+CLAUDE.md says `--accent` means "you can act here". The stylesheet also paints
+it on chart bars, the weekly ring, the calendar's now-line and the "today"
+marks, none of which take a click. Only Team's use is argued in a comment.
+
+Two ways out, and either is fine as long as the file and the code agree:
+
+1. **Change the code.** Move those marks to `--label` / `--decor` (or a project
+   colour where the mark is data), so accent stays exclusively "actionable".
+2. **Change the rule.** Widen it to "accent marks the one thing to look at
+   now" and list the marks that earn it (the now-line, today, the ring).
+
+Left as-is until picked: option 2 is a one-line edit to CLAUDE.md and
+DESIGN.md, option 1 touches every chart and has to be re-checked against the
+contrast test.
 
 ---
 

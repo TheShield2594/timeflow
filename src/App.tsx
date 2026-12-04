@@ -179,7 +179,7 @@ const AppContent: React.FC<{ theme: Theme; onToggleTheme: () => void; userName: 
       setFocusProjectNonce((n) => n + 1);
       return;
     }
-    start(draft.projectId, null, draft.description);
+    start(draft.projectId, draft.taskId ?? null, draft.description);
   }, [draft, start]);
 
   // "Continue" on a past entry: restart the timer with the same project, task,
