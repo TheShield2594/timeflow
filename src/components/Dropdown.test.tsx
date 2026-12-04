@@ -35,7 +35,7 @@ function Harness({
   );
 }
 
-const trigger = () => screen.getByRole("button", { name: "Fruit" });
+const trigger = () => screen.getByRole("button", { name: /^Fruit\b/ });
 
 afterEach(cleanup);
 
@@ -43,6 +43,11 @@ describe("Dropdown", () => {
   it("shows the selected option's label", () => {
     render(<Harness initial="banana" />);
     expect(trigger().textContent).toContain("Banana");
+  });
+
+  it("announces the selected value along with the label (#199)", () => {
+    render(<Harness initial="banana" />);
+    expect(screen.getByRole("button", { name: "Fruit Banana" })).toBeTruthy();
   });
 
   it("shows the placeholder when the value matches no option", () => {

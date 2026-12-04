@@ -186,14 +186,18 @@ function DropdownInner<T extends string>(
         className={`dropdown__trigger dropdown__trigger--${variant}${selected ? "" : " dropdown__trigger--empty"}`}
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={ariaLabel}
+        // aria-label would *replace* the button's content as its name, so the
+        // picker read "Project" whether or not anything was chosen (#199).
+        // Naming it from the label and the value together announces both.
+        aria-labelledby={`${baseId}-label ${baseId}-value`}
         onClick={() => setOpen((o) => !o)}
         onKeyDown={handleTriggerKeyDown}
       >
         {selected?.color !== undefined && (
           <span className="dot" style={{ "--pc": selected.color } as React.CSSProperties} />
         )}
-        <span className="dropdown__value">{selected ? selected.label : placeholder ?? ""}</span>
+        <span id={`${baseId}-label`} className="visually-hidden">{ariaLabel}</span>
+        <span id={`${baseId}-value`} className="dropdown__value">{selected ? selected.label : placeholder ?? ""}</span>
         <svg
           className="dropdown__chev"
           viewBox="0 0 24 24"
