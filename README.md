@@ -27,7 +27,7 @@ Tracks time against projects and tasks, stores data in Microsoft Dataverse, and 
 | Multi-tab timer sync | ✅ |
 | Idle detection + 12h auto-stop safety net | ✅ ([client-side only](#the-12h-auto-stop-is-client-side)) |
 | Delete with Undo | ✅ |
-| CSV export (incl. Jira ticket + ratio, billing-style rounding) | ✅ |
+| CSV export (incl. Jira ticket + ratio, owner id, billing-style rounding) | ✅ |
 | Light + dark theme | ✅ |
 | Dataverse backend wired (@microsoft/power-apps SDK) | ✅ |
 | Outlook meeting overlay + log-from-meeting, with per-subject muting | ✅ (connector wired; needs [DLP + consent](#outlook-calendar-overlay)) |
@@ -378,6 +378,11 @@ a baked-in org URL, so there is nothing to configure — a single build
 artifact targets whichever environment it's deployed into (dev, QA, or
 prod) automatically. There is no `VITE_DATAVERSE_ORG_URL` (or any other org
 URL) setting; see `.env.example`.
+
+`VITE_JIRA_BASE_URL` (optional, https only, read at build time) turns Jira
+tickets into links to `<base>/browse/KEY` on list rows and in the entry and
+project sheets. Only values shaped like `PROJ-123` are linked; anything else
+stays text. It is display only — no Jira API is called.
 
 Lookup writes use the `@odata.bind` form with entity-set paths
 (`ever_project@odata.bind: /ever_projectses(<guid>)`); reads surface lookups

@@ -11,6 +11,7 @@ import { Dropdown } from "./Dropdown";
 import { FloatingActionBar } from "./FloatingActionBar";
 import { Sheet } from "./Sheet";
 import { Pill } from "./Pill";
+import { jiraTicketUrl } from "../utils/jira";
 
 /**
  * The colours a project can be painted in — the Everence palette, and nothing
@@ -532,6 +533,16 @@ export const ProjectsPage: React.FC = () => {
                   value={draft.jiraTicket} onChange={(e) => setDraft({ ...draft, jiraTicket: e.target.value })}
                   maxLength={50}
                 />
+                {jiraTicketUrl(draft.jiraTicket) && (
+                  <a
+                    className="jira-link t-footnote"
+                    href={jiraTicketUrl(draft.jiraTicket)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Open in Jira
+                  </a>
+                )}
               </span>
             </div>
           </div>

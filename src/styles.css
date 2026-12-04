@@ -369,7 +369,11 @@ button.is-inline, .is-inline { min-height: 0; }
 }
 
 button.list-row { min-height: 0; }
-button.list-row:hover { background: var(--accent-tint-hover); }
+button.list-row:hover, .list-row--hover:hover { background: var(--accent-tint-hover); }
+.list-row__hit { position: absolute; inset: 0; width: 100%; border-radius: var(--radius-block); }
+.list-row--hover > :not(.list-row__hit) { position: relative; pointer-events: none; }
+.list-row--hover .jira-link { pointer-events: auto; }
+.jira-link { color: var(--accent); text-decoration: underline; }
 
 .list-row__main { min-width: 0; }
 .list-row__title {

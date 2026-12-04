@@ -370,3 +370,32 @@ describe("TimesheetPage running row (#186)", () => {
     expect(screen.queryByText("3h")).toBeNull();
   });
 });
+
+describe("TimesheetPage Jira links", () => {
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  it("links a ticket shaped like a key, and the row still opens for editing", () => {
+    vi.stubEnv("VITE_JIRA_BASE_URL", "https://example.atlassian.net");
+    renderPage([entry({ id: "a", date: daysAgo(1), description: "Fix login", jiraTicket: "PROJ-12" })]);
+
+    const link = screen.getByRole("link", { name: "Open PROJ-12 in Jira" });
+    expect(link.getAttribute("href")).toBe("https://example.atlassian.net/browse/PROJ-12");
+    expect(link.getAttribute("rel")).toContain("noopener");
+
+    fireEvent.click(screen.getByRole("button", { name: /Edit Fix login/ }));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
+  it("keeps free text as text, and shows no link when no base URL is set", () => {
+    vi.stubEnv("VITE_JIRA_BASE_URL", "https://example.atlassian.net");
+    renderPage([entry({ id: "a", date: daysAgo(1), description: "Fix login", jiraTicket: "see the wiki" })]);
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.getByText(/see the wiki/)).toBeTruthy();
+
+    cleanup();
+    vi.stubEnv("VITE_JIRA_BASE_URL", "");
+    renderPage([entry({ id: "b", date: daysAgo(1), description: "Fix login", jiraTicket: "PROJ-12" })]);
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.getByText(/PROJ-12/)).toBeTruthy();
+  });
+});
