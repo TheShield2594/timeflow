@@ -207,6 +207,21 @@ describe("ProjectsPage project sheet", () => {
   });
 });
 
+describe("ProjectsPage new task", () => {
+  it("refuses a name the project already has, whatever the case (#197)", async () => {
+    const addTask = vi.fn(async () => ({}) as Task);
+    renderPage({ addTask });
+    fireEvent.click(screen.getByRole("button", { name: /Alpha/ }));
+    fireEvent.click(screen.getByRole("button", { name: "New task" }));
+    const field = screen.getByLabelText("New task name");
+    fireEvent.change(field, { target: { value: "build" } });
+    await act(async () => { fireEvent.keyDown(field, { key: "Enter" }); });
+
+    expect(addTask).not.toHaveBeenCalled();
+    expect(screen.getByText(/already has a task named "build"/)).toBeTruthy();
+  });
+});
+
 describe("ProjectsPage paging", () => {
   it("shows five projects and reveals the rest on demand", () => {
     const many: Project[] = Array.from({ length: 12 }, (_, i) => ({

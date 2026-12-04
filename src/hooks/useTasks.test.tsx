@@ -221,12 +221,25 @@ describe("useTasks.restoreTask", () => {
 });
 
 describe("useTasks.loadTasksForProject", () => {
-  it("skips a project the bulk load already covered", async () => {
+  it("re-reads a project the bulk load already covered, so a teammate's task appears (#197)", async () => {
     const result = await mountedWith([task()]);
+    vi.mocked(svc.getTasksForProject).mockResolvedValue(
+      paged([task(), task({ id: "t2", name: "Code review" })]),
+    );
 
     await act(async () => { await result.current.loadTasksForProject("proj-1"); });
 
-    expect(svc.getTasksForProject).not.toHaveBeenCalled();
+    expect(result.current.tasks.map((t) => t.name)).toContain("Code review");
+  });
+
+  it("keeps the same function identity across loads, so effects keyed on it don't loop", async () => {
+    const result = await mountedWith([task()]);
+    const before = result.current.loadTasksForProject;
+    vi.mocked(svc.getTasksForProject).mockResolvedValue(paged([task()]));
+
+    await act(async () => { await result.current.loadTasksForProject("proj-1"); });
+
+    expect(result.current.loadTasksForProject).toBe(before);
   });
 
   it("lazily fills a project the bulk load missed", async () => {

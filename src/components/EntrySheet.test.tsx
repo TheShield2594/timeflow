@@ -435,6 +435,18 @@ describe("EntrySheet task creation (#153)", () => {
 });
 
 describe("EntrySheet task creation commits only when asked (#195)", () => {
+  it("picks an existing task of the same name instead of creating a second (#197)", async () => {
+    const onAddTask = vi.fn(async () => ({}) as Task);
+    renderSheet({ onAddTask });
+    fireEvent.click(screen.getByRole("button", { name: /New task/ }));
+    const field = screen.getByLabelText("New task name");
+    fireEvent.change(field, { target: { value: tasks[0].name.toUpperCase() } });
+    fireEvent.keyDown(field, { key: "Enter" });
+
+    await waitFor(() => expect((screen.getByLabelText("Task") as HTMLSelectElement).value).toBe(tasks[0].id));
+    expect(onAddTask).not.toHaveBeenCalled();
+  });
+
   it("does not create the task when the field loses focus", () => {
     const onAddTask = vi.fn();
     renderSheet({ onAddTask });
@@ -450,7 +462,7 @@ describe("EntrySheet task creation commits only when asked (#195)", () => {
   });
 
   it("creates the task from the Add button", async () => {
-    const created: Task = { id: "t9", projectId: "p1", name: "Discovery call", isActive: true };
+    const created: Task = { id: "t9", projectId: "p1", name: "Discovery call (server copy)", isActive: true };
     const onAddTask = vi.fn().mockResolvedValue(created);
     renderSheet({ onAddTask, tasks: [...tasks, created] });
 

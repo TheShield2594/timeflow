@@ -3,6 +3,8 @@ import type { Task } from "../types";
 import { formatMinutes, parseRatioInput } from "../hooks";
 import { useData } from "../contexts/DataContext";
 import { DEFAULT_PROJECT_COLOR } from "../utils/colors";
+import { findDuplicateTask } from "../utils/forms";
+import { useToast } from "../contexts/ToastContext";
 import { ListCard } from "./ListCard";
 import { SegmentedControl } from "./SegmentedControl";
 import { Dropdown } from "./Dropdown";
@@ -79,6 +81,7 @@ export const ProjectsPage: React.FC = () => {
   /** The expanded project whose whole task list is unfolded. */
   const [allTasksFor, setAllTasksFor] = useState<string | null>(null);
   const [visible, setVisible] = useState(PAGE_SIZE);
+  const toast = useToast();
   const [draft, setDraft] = useState<FormDraft | null>(null);
   // What the sheet opened with, so "has anything been typed" is a comparison
   // rather than a flag every field has to remember to set.
@@ -220,6 +223,10 @@ export const ProjectsPage: React.FC = () => {
     // twice while the first request was still in flight — two task records for
     // one typed name.
     openTaskField(null);
+    if (findDuplicateTask(tasks.filter((t) => t.projectId === projectId), name)) {
+      toast(`This project already has a task named "${name}".`, "error");
+      return;
+    }
     try {
       await addTask({ projectId, name, isActive: true });
     } catch {

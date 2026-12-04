@@ -47,19 +47,30 @@ export function useTasks() {
     });
   }, [toast]);
 
+  // Re-reads every time it is called, which the callers do when a project is
+  // picked or a sheet opens. A guard on "already loaded" meant a teammate's new
+  // task stayed invisible until reload, and the natural answer to not seeing
+  // "Code review" was to create a second one (#197). The callback is stable
+  // (no dependency on the map) because the entry sheet calls it from an effect
+  // keyed on its identity — an unstable one would refetch in a loop.
   const loadTasksForProject = useCallback(async (projectId: string) => {
-    if (!projectId || tasksByProject.has(projectId) || loadingRef.current.has(projectId)) return;
+    if (!projectId || isTempId(projectId) || loadingRef.current.has(projectId)) return;
     loadingRef.current.add(projectId);
     try {
       const { items: loaded, truncated } = await svc.getTasksForProject(projectId);
       if (truncated) toast(truncated.message, "error");
-      setTasksByProject((prev) => new Map([...prev, [projectId, loaded]]));
+      setTasksByProject((prev) => {
+        // A task still carrying a temp id is mid-create here and not in the
+        // server's answer yet; dropping it would make it flicker out.
+        const pending = (prev.get(projectId) ?? []).filter((t) => isTempId(t.id));
+        return new Map([...prev, [projectId, [...loaded, ...pending]]]);
+      });
     } catch (err) {
       toast(`Could not load tasks: ${errMsg(err)}`, "error");
     } finally {
       loadingRef.current.delete(projectId);
     }
-  }, [tasksByProject, toast]);
+  }, [toast]);
 
   const tasks = useMemo(() => [...tasksByProject.values()].flat(), [tasksByProject]);
 

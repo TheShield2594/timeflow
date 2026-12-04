@@ -10,3 +10,19 @@
 export function isDirtyDraft<T extends object>(draft: T, pristine: T): boolean {
   return (Object.keys(draft) as (keyof T)[]).some((key) => draft[key] !== pristine[key]);
 }
+
+/**
+ * The active task in `tasks` that `name` would duplicate, if any. Tasks are
+ * shared across the team (D-1, #129), so a second "Code review" fragments the
+ * reports the shared list exists to keep whole. Case and surrounding space are
+ * ignored; an inactive task doesn't count, since it can't be picked and
+ * creating the name afresh is the only way back to it.
+ */
+export function findDuplicateTask<T extends { name: string; isActive: boolean }>(
+  tasks: readonly T[],
+  name: string,
+): T | undefined {
+  const wanted = name.trim().toLowerCase();
+  if (!wanted) return undefined;
+  return tasks.find((t) => t.isActive && t.name.trim().toLowerCase() === wanted);
+}

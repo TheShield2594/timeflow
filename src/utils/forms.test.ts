@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isDirtyDraft } from "./forms";
+import { isDirtyDraft, findDuplicateTask } from "./forms";
 
 describe("isDirtyDraft", () => {
   const pristine = { name: "", description: "", ratio: "" };
@@ -17,5 +17,21 @@ describe("isDirtyDraft", () => {
   it("notices a field being cleared, not just filled", () => {
     const filled = { name: "Migration", description: "", ratio: "" };
     expect(isDirtyDraft({ ...filled, name: "" }, filled)).toBe(true);
+  });
+});
+
+describe("findDuplicateTask (#197)", () => {
+  const tasks = [
+    { name: "Code review", isActive: true },
+    { name: "Retired", isActive: false },
+  ];
+
+  it("matches regardless of case and surrounding space", () => {
+    expect(findDuplicateTask(tasks, "  code REVIEW ")).toBe(tasks[0]);
+  });
+
+  it("ignores inactive tasks and blank names", () => {
+    expect(findDuplicateTask(tasks, "Retired")).toBeUndefined();
+    expect(findDuplicateTask(tasks, "   ")).toBeUndefined();
   });
 });
