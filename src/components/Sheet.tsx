@@ -1,5 +1,13 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { useFocusTrap } from "../hooks/useFocusTrap";
+
+/**
+ * Open sheets, oldest first. Every sheet listens for Esc on `window`, so
+ * without this the idle prompt opened over an edit sheet let Esc close the
+ * sheet underneath and discard what was typed in it (#191). Only the last
+ * entry — the one on top — may answer.
+ */
+const openSheets: object[] = [];
 
 interface Props {
   /** The dialog's accessible name. */
@@ -46,6 +54,16 @@ export const Sheet: React.FC<Props> = ({
   label, onClose, busy, keepOnBackdropClick, keepOnEscape, requireChoice, narrow, children,
 }) => {
   const ref = useFocusTrap<HTMLDivElement>();
+  const token = useRef({});
+
+  useEffect(() => {
+    const me = token.current;
+    openSheets.push(me);
+    return () => {
+      const i = openSheets.indexOf(me);
+      if (i !== -1) openSheets.splice(i, 1);
+    };
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -53,6 +71,7 @@ export const Sheet: React.FC<Props> = ({
       // new task name) marks the event handled; that Esc is not meant for
       // the sheet.
       if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (openSheets[openSheets.length - 1] !== token.current) return;
       if (!busy && !keepOnEscape && !requireChoice) onClose();
     };
     window.addEventListener("keydown", onKey);

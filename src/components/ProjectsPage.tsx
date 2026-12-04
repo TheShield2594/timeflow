@@ -3,6 +3,8 @@ import type { Task } from "../types";
 import { formatMinutes, parseRatioInput } from "../hooks";
 import { useData } from "../contexts/DataContext";
 import { DEFAULT_PROJECT_COLOR } from "../utils/colors";
+import { findDuplicateTask } from "../utils/forms";
+import { useToast } from "../contexts/ToastContext";
 import { ListCard } from "./ListCard";
 import { SegmentedControl } from "./SegmentedControl";
 import { Dropdown } from "./Dropdown";
@@ -79,7 +81,21 @@ export const ProjectsPage: React.FC = () => {
   /** The expanded project whose whole task list is unfolded. */
   const [allTasksFor, setAllTasksFor] = useState<string | null>(null);
   const [visible, setVisible] = useState(PAGE_SIZE);
+  const toast = useToast();
   const [draft, setDraft] = useState<FormDraft | null>(null);
+  // What the sheet opened with, so "has anything been typed" is a comparison
+  // rather than a flag every field has to remember to set.
+  const pristine = useRef<string | null>(null);
+  const openDraft = (next: FormDraft) => {
+    pristine.current = JSON.stringify(next);
+    setDraft(next);
+  };
+  const closeDraft = () => { pristine.current = null; setDraft(null); };
+  const isDirty = draft !== null && JSON.stringify(draft) !== pristine.current;
+  // A ref beside the state: a double-click lands twice before the re-render
+  // that disables Save, and the second call must already see the first (#194).
+  const savingRef = useRef(false);
+  const [saving, setSaving] = useState(false);
   const [newTaskFor, setNewTaskFor] = useState<string | null>(null);
   const [newTaskName, setNewTaskName] = useState("");
   /**
@@ -170,7 +186,7 @@ export const ProjectsPage: React.FC = () => {
   };
 
   const saveDraft = async () => {
-    if (!draft || !draft.name.trim()) return;
+    if (!draft || !draft.name.trim() || savingRef.current) return;
     // Editing must not resurrect an archived project. The Edit button is on
     // every expanded row, archived ones included, so a payload that hardcoded
     // `isActive: true` turned "fix a typo in the name" into "un-archive it" —
@@ -185,12 +201,17 @@ export const ProjectsPage: React.FC = () => {
       jiraTicket: draft.jiraTicket.trim() || undefined,
       isActive: existing ? existing.isActive : true,
     };
+    savingRef.current = true;
+    setSaving(true);
     try {
       if (draft.editingId) await editProject(draft.editingId, payload);
       else await addProject(payload);
-      setDraft(null);
+      closeDraft();
     } catch {
       // The data hooks already toast the failure; keep the sheet open to retry.
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
     }
   };
 
@@ -202,6 +223,10 @@ export const ProjectsPage: React.FC = () => {
     // twice while the first request was still in flight — two task records for
     // one typed name.
     openTaskField(null);
+    if (findDuplicateTask(tasks.filter((t) => t.projectId === projectId), name)) {
+      toast(`This project already has a task named "${name}".`, "error");
+      return;
+    }
     try {
       await addTask({ projectId, name, isActive: true });
     } catch {
@@ -271,7 +296,7 @@ export const ProjectsPage: React.FC = () => {
                 : "Make one for the work you do most. You can rename it later, and archiving keeps its history."}
           </p>
           {scope === "active" && !search && (
-            <button type="button" className="empty__action" onClick={() => setDraft(emptyDraft(takenColors))}>
+            <button type="button" className="empty__action" onClick={() => openDraft(emptyDraft(takenColors))}>
               Create a project
             </button>
           )}
@@ -375,7 +400,7 @@ export const ProjectsPage: React.FC = () => {
                         <button
                           type="button"
                           className="field-row__action is-inline"
-                          onClick={() => setDraft({
+                          onClick={() => openDraft({
                             editingId: project.id,
                             name: project.name,
                             description: project.description ?? "",
@@ -413,11 +438,20 @@ export const ProjectsPage: React.FC = () => {
       <FloatingActionBar
         hint={`Archiving keeps a project's history in reports and exports. ${archivedCount} archived.`}
       >
-        <Pill tone="primary" onClick={() => setDraft(emptyDraft(takenColors))}>New project</Pill>
+        <Pill tone="primary" onClick={() => openDraft(emptyDraft(takenColors))}>New project</Pill>
       </FloatingActionBar>
 
       {draft && (
-        <Sheet label={draft.editingId ? "Edit project" : "New project"} onClose={() => setDraft(null)} narrow>
+        <Sheet
+          label={draft.editingId ? "Edit project" : "New project"}
+          onClose={closeDraft}
+          busy={saving}
+          // Esc and the backdrop are the dismissals nobody aims; once something
+          // has been typed they do nothing, and Cancel is the deliberate way out.
+          keepOnEscape={isDirty}
+          keepOnBackdropClick={isDirty}
+          narrow
+        >
           <h2 className="t-title1">{draft.editingId ? "Edit project" : "New project"}</h2>
 
           <div className="sheet__section field-list">
@@ -491,8 +525,8 @@ export const ProjectsPage: React.FC = () => {
 
           <div className="sheet__foot">
             <div className="sheet__foot-right">
-              <Pill tone="quiet" onClick={() => setDraft(null)}>Cancel</Pill>
-              <Pill tone="primary" onClick={saveDraft} disabled={!draft.name.trim()}>Save</Pill>
+              <Pill tone="quiet" onClick={closeDraft} disabled={saving}>Cancel</Pill>
+              <Pill tone="primary" onClick={saveDraft} disabled={!draft.name.trim() || saving}>Save</Pill>
             </div>
           </div>
         </Sheet>

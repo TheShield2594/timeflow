@@ -100,11 +100,22 @@ function DropdownInner<T extends string>(
     node?.scrollIntoView?.({ block: "nearest" });
   }, [open, activeIndex]);
 
+  // Focus goes back to the trigger from an effect, after the render that shows
+  // the new value. Done inline it landed first, and since the trigger is now
+  // named from its value, a reader announced the previous selection (#199).
+  const refocusTrigger = useRef(false);
+  useEffect(() => {
+    if (!open && refocusTrigger.current) {
+      refocusTrigger.current = false;
+      triggerRef.current?.focus();
+    }
+  }, [open, selected?.label]);
+
   const commit = (index: number) => {
     const option = options[index];
     if (option) onChange(option.value);
     setOpen(false);
-    triggerRef.current?.focus();
+    refocusTrigger.current = true;
   };
 
   const openAt = (index: number) => {
@@ -147,7 +158,7 @@ function DropdownInner<T extends string>(
       case "Escape":
         event.preventDefault();
         setOpen(false);
-        triggerRef.current?.focus();
+        refocusTrigger.current = true;
         return;
       case "Tab":
         setOpen(false);
@@ -186,14 +197,18 @@ function DropdownInner<T extends string>(
         className={`dropdown__trigger dropdown__trigger--${variant}${selected ? "" : " dropdown__trigger--empty"}`}
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={ariaLabel}
+        // aria-label would *replace* the button's content as its name, so the
+        // picker read "Project" whether or not anything was chosen (#199).
+        // Naming it from the label and the value together announces both.
+        aria-labelledby={`${baseId}-label ${baseId}-value`}
         onClick={() => setOpen((o) => !o)}
         onKeyDown={handleTriggerKeyDown}
       >
         {selected?.color !== undefined && (
           <span className="dot" style={{ "--pc": selected.color } as React.CSSProperties} />
         )}
-        <span className="dropdown__value">{selected ? selected.label : placeholder ?? ""}</span>
+        <span id={`${baseId}-label`} className="visually-hidden">{ariaLabel}</span>
+        <span id={`${baseId}-value`} className="dropdown__value">{selected ? selected.label : placeholder ?? ""}</span>
         <svg
           className="dropdown__chev"
           viewBox="0 0 24 24"

@@ -221,12 +221,54 @@ describe("useTasks.restoreTask", () => {
 });
 
 describe("useTasks.loadTasksForProject", () => {
-  it("skips a project the bulk load already covered", async () => {
+  it("re-reads a project the bulk load already covered, so a teammate's task appears (#197)", async () => {
     const result = await mountedWith([task()]);
+    vi.mocked(svc.getTasksForProject).mockResolvedValue(
+      paged([task(), task({ id: "t2", name: "Code review" })]),
+    );
 
     await act(async () => { await result.current.loadTasksForProject("proj-1"); });
 
-    expect(svc.getTasksForProject).not.toHaveBeenCalled();
+    expect(result.current.tasks.map((t) => t.name)).toContain("Code review");
+  });
+
+  it("doesn't let a snapshot taken before a rename undo it (#197 review)", async () => {
+    const result = await mountedWith([task()]);
+    let release!: (v: Awaited<ReturnType<typeof svc.getTasksForProject>>) => void;
+    vi.mocked(svc.getTasksForProject)
+      .mockReturnValueOnce(new Promise((res) => { release = res; }))
+      .mockResolvedValueOnce(paged([task({ name: "Renamed" })]));
+    vi.mocked(svc.updateTask).mockResolvedValue(task({ name: "Renamed" }));
+
+    let refresh!: Promise<void>;
+    act(() => { refresh = result.current.loadTasksForProject("proj-1"); });
+    await act(async () => { await result.current.renameTask(task(), "Renamed"); });
+    await act(async () => { release(paged([task()])); await refresh; });
+
+    expect(result.current.tasks.map((t) => t.name)).toEqual(["Renamed"]);
+  });
+
+  it("drops a leftover temp row once the server has a task by that name", async () => {
+    const result = await mountedWith([]);
+    vi.mocked(svc.createTask).mockResolvedValue({ ...task({ name: "Fresh" }), id: "" });
+    vi.mocked(svc.getTasksForProject).mockRejectedValueOnce(new Error("offline"));
+    await act(async () => { await result.current.addTask({ projectId: "proj-1", name: "Fresh", isActive: true }); });
+    expect(result.current.tasks).toHaveLength(1);
+
+    vi.mocked(svc.getTasksForProject).mockResolvedValue(paged([task({ id: "real", name: "fresh" })]));
+    await act(async () => { await result.current.loadTasksForProject("proj-1"); });
+
+    expect(result.current.tasks.map((t) => t.id)).toEqual(["real"]);
+  });
+
+  it("keeps the same function identity across loads, so effects keyed on it don't loop", async () => {
+    const result = await mountedWith([task()]);
+    const before = result.current.loadTasksForProject;
+    vi.mocked(svc.getTasksForProject).mockResolvedValue(paged([task()]));
+
+    await act(async () => { await result.current.loadTasksForProject("proj-1"); });
+
+    expect(result.current.loadTasksForProject).toBe(before);
   });
 
   it("lazily fills a project the bulk load missed", async () => {

@@ -5,7 +5,7 @@ import {
   DATE_LOCALE, MINUTES_PER_DAY, addDaysStr, clockAt, isoAtMinutes, localDateStr, minutesOfDay,
   timeInputAt,
 } from "../utils/dates";
-import { isDirtyDraft } from "../utils/forms";
+import { isDirtyDraft, findDuplicateTask } from "../utils/forms";
 import { findUntrackedGaps, type Gap } from "../utils/gaps";
 import { findOverlapping } from "../utils/overlaps";
 import { useToast } from "../contexts/ToastContext";
@@ -304,6 +304,13 @@ export const EntrySheet: React.FC<Props> = ({
     // Add button, must not send the same name twice while the first request
     // is still in flight.
     openTaskField(false);
+    // The task is already there: pick it rather than file a second one under
+    // the same name (#197).
+    const duplicate = findDuplicateTask(tasks.filter((t) => t.projectId === draft.projectId), name);
+    if (duplicate) {
+      set({ taskId: duplicate.id });
+      return;
+    }
     try {
       const task = await onAddTask({ projectId: draft.projectId, name, isActive: true });
       set({ taskId: task.id });

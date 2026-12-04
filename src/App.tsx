@@ -205,6 +205,11 @@ const AppContent: React.FC<{ theme: Theme; onToggleTheme: () => void; userName: 
       // Shift isn't checked: on some international layouts "." is only
       // reachable via Shift, so rejecting it there made the shortcut dead.
       if (e.key !== "." || !(e.ctrlKey || e.metaKey) || e.altKey) return;
+      // Inert behind a sheet: it would start or stop the timer under the
+      // must-choose idle prompt, or under an edit sheet holding typed work
+      // (#191). Checked before preventDefault so the browser keeps its own
+      // meaning for the chord there.
+      if (document.querySelector('[aria-modal="true"]')) return;
       e.preventDefault();
       // One press, one toggle. Without this a chord held past the OS repeat
       // delay alternated start and stop and filed a 0-minute entry per pair.
@@ -318,6 +323,18 @@ const AppContent: React.FC<{ theme: Theme; onToggleTheme: () => void; userName: 
       </div>
 
       {/* ── Sheets ─────────────────────────────────────────────────────── */}
+      {/* Paint order is DOM order, and Esc goes to the sheet opened last, so the
+          two have to agree: Settings is the one sheet a user can leave open
+          while something else arrives, and must-choose prompts come after it
+          so they sit above it as well as receiving the keys. */}
+      {settingsOpen && (
+        <SettingsSheet
+          workingHours={workingHours}
+          onChange={setWorkingHours}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
+
       {stopSheetEntry && (
         <EntrySheet
           mode="stop"
@@ -384,14 +401,6 @@ const AppContent: React.FC<{ theme: Theme; onToggleTheme: () => void; userName: 
             setEntrySheet({ mode: "edit", draft: draftForEntry(entry), id: entry.id });
           }}
           onAccept={idleGuard.dismissAutoStop}
-        />
-      )}
-
-      {settingsOpen && (
-        <SettingsSheet
-          workingHours={workingHours}
-          onChange={setWorkingHours}
-          onClose={() => setSettingsOpen(false)}
         />
       )}
     </div>
