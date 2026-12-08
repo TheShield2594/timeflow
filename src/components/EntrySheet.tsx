@@ -711,3 +711,22 @@ export function draftForEntry(entry: TimeEntry): EntryDraft {
     ratio: entry.ratio !== undefined ? String(entry.ratio) : "",
   };
 }
+
+/**
+ * A new manual entry defaults to the last full hour inside working hours —
+ * the span somebody is most often catching up on.
+ *
+ * The "has today got a last hour yet" test is against the clock, not against
+ * the arithmetic below: clamping first made `end` at least
+ * `startMin + 60` for any sane configuration, so the fallback only ever fired
+ * on a degenerate window and somebody opening the sheet at 07:00 on a
+ * 09:00–17:00 day was handed 09:00–10:00 — an hour that has not happened.
+ */
+export function draftForNow(today: string, workingHours: WorkingHours): EntryDraft {
+  const now = minutesOfDay(new Date().toISOString());
+  if (now < workingHours.startMin + 60) {
+    return draftForSpan(addDaysStr(today, -1), workingHours.endMin - 60, workingHours.endMin);
+  }
+  const end = Math.min(workingHours.endMin, Math.floor(now / 60) * 60);
+  return draftForSpan(today, Math.max(workingHours.startMin, end - 60), end);
+}

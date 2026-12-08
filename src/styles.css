@@ -647,6 +647,11 @@ button.day-bar__seg--gap:hover { background: color-mix(in srgb, var(--warn) 30%,
 }
 .sheet__eyebrow { color: var(--label-secondary); margin-bottom: 10px; }
 .sheet__meta { color: var(--label-secondary); margin-top: 4px; }
+.shortcuts { margin: 16px 0 0; display: grid; gap: 8px; }
+.shortcuts__row { display: grid; grid-template-columns: 8.5em 1fr; gap: 16px; align-items: baseline; }
+.shortcuts__keys { margin: 0; color: var(--label); font-weight: 600; }
+.shortcuts__what { margin: 0; }
+
 .sheet__note { margin-top: 10px; font-size: 13px; line-height: 18px; color: var(--label-secondary); }
 .sheet__note--warn { color: var(--warn); }
 .sheet__section { margin-top: 24px; }

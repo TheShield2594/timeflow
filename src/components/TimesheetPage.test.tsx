@@ -211,6 +211,18 @@ describe("TimesheetPage copy a worked day onto a missed one", () => {
   });
 });
 
+describe("TimesheetPage shortcuts (#207)", () => {
+  it("N opens a new-entry sheet, but not while typing in the search box", () => {
+    renderPage([entry({ id: "a", date: daysAgo(1) })]);
+    const search = screen.getByLabelText(/Search descriptions/);
+    fireEvent.keyDown(search, { key: "n" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    fireEvent.keyDown(document.body, { key: "n" });
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+});
+
 describe("TimesheetPage filtering", () => {
   it("searches description, project name and ticket together", () => {
     renderPage([

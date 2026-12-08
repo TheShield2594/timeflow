@@ -5,6 +5,7 @@ import { useData } from "../contexts/DataContext";
 import { overlappingMinutes } from "../utils/overlaps";
 import { OverlapMark } from "./OverlapMark";
 import { useToday } from "../hooks/useToday";
+import { useShortcuts } from "../hooks/useShortcuts";
 import { useEntriesOnDate } from "../hooks/useEntriesOnDate";
 import { useElapsed } from "../hooks/useElapsed";
 import { useRangeRequest } from "../contexts/DataRangeContext";
@@ -21,7 +22,7 @@ import { Dropdown } from "./Dropdown";
 import { ListCard, ListRow } from "./ListCard";
 import { WeekRail } from "./WeekRail";
 import { Pill } from "./Pill";
-import { EntrySheet, draftForEntry, draftForSpan, type EntryDraft, type EntrySaveData } from "./EntrySheet";
+import { EntrySheet, draftForEntry, draftForSpan, draftForNow, type EntryDraft, type EntrySaveData } from "./EntrySheet";
 
 /** Minutes since local midnight, re-read once a minute so the day bar's
  *  running segment and the gap search stay current without a 1Hz tick. */
@@ -200,6 +201,12 @@ export const TimerPage: React.FC<Props> = ({
   const openSheet = (startMin: number, endMin: number) =>
     setSheet({ draft: draftForSpan(today, startMin, endMin, draft.projectId || timer.projectId || "") });
 
+  useShortcuts({ n: () => setSheet({ draft: draftForNow(today, workingHours) }) });
+
+  // The chord is shown as a visual hint beside the button, which a screen
+  // reader skips; aria-keyshortcuts is what announces it on the button itself.
+  const timerKeys = shortcutHint.includes("⌘") ? "Meta+." : "Control+.";
+
   const dateLabel = new Date(`${today}T00:00:00`).toLocaleDateString(DATE_LOCALE, {
     weekday: "long", day: "numeric", month: "long",
   });
@@ -290,11 +297,11 @@ export const TimerPage: React.FC<Props> = ({
           <div className="timer-hero__actions">
             <span className="timer-hero__shortcut" aria-hidden="true">{shortcutHint}</span>
             {timer.pendingStopAt ? (
-              <Pill tone="primary" size="hero" onClick={() => onRetryStop(timer.pendingStopAt!)}>Retry save</Pill>
+              <Pill tone="primary" size="hero" aria-keyshortcuts={timerKeys} onClick={() => onRetryStop(timer.pendingStopAt!)}>Retry save</Pill>
             ) : timer.isRunning ? (
-              <Pill tone="primary" size="hero" onClick={onStop}>Stop</Pill>
+              <Pill tone="primary" size="hero" aria-keyshortcuts={timerKeys} onClick={onStop}>Stop</Pill>
             ) : (
-              <Pill tone="primary" size="hero" onClick={onStart}>Start</Pill>
+              <Pill tone="primary" size="hero" aria-keyshortcuts={timerKeys} onClick={onStart}>Start</Pill>
             )}
           </div>
         </div>

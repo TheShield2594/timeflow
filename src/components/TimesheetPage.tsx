@@ -9,13 +9,14 @@ import { useRangeRequest } from "../contexts/DataRangeContext";
 import { useToday } from "../hooks/useToday";
 import { useEntriesOnDate } from "../hooks/useEntriesOnDate";
 import type { WorkingHours } from "../hooks/useWorkingHours";
+import { useShortcuts } from "../hooks/useShortcuts";
 import { DATE_LOCALE, MINUTES_PER_DAY, addDaysStr, clockAt, friendlyDate, minutesBetween, minutesOfDay } from "../utils/dates";
 import { byId, indexById } from "../utils/entityIndex";
 import { findUntrackedGaps, missedWorkdayGap, type Gap } from "../utils/gaps";
 import { RANGE_LABEL, rangeLabel, resolveRange, type RangePreset, type RangeState } from "../utils/ranges";
 import { buildExportFilename, exportToCSV } from "../services/csvExport";
 import { useExportRounding } from "../hooks/useExportRounding";
-import { EntrySheet, draftForEntry, draftForSpan, type EntryDraft } from "./EntrySheet";
+import { EntrySheet, draftForEntry, draftForSpan, draftForNow, type EntryDraft } from "./EntrySheet";
 import { ListCard, ListRow } from "./ListCard";
 import { RoundingSelect } from "./RoundingSelect";
 import { SegmentedControl } from "./SegmentedControl";
@@ -142,6 +143,8 @@ export const TimesheetPage: React.FC<Props> = ({ workingHours, onGoToProjects, o
     }
     return map;
   }, [entries]);
+
+  useShortcuts({ n: () => openSheet({ mode: "create", draft: draftForNow(today, workingHours) }) });
 
   // "Same as Mon" on a missed day. It asserts only what the user chose to: the
   // copy carries no descriptions, and one Undo takes back every row it wrote.
@@ -304,7 +307,7 @@ export const TimesheetPage: React.FC<Props> = ({ workingHours, onGoToProjects, o
             <button
               type="button"
               className="empty__action"
-              onClick={() => openSheet({ mode: "create", draft: defaultDraft(today, workingHours) })}
+              onClick={() => openSheet({ mode: "create", draft: draftForNow(today, workingHours) })}
             >
               Log past time
             </button>
@@ -401,7 +404,7 @@ export const TimesheetPage: React.FC<Props> = ({ workingHours, onGoToProjects, o
       >
         <div style={{ display: "flex", gap: 12 }}>
           <Pill onClick={handleExport} disabled={filtered.length === 0}>Export CSV</Pill>
-          <Pill tone="primary" onClick={() => openSheet({ mode: "create", draft: defaultDraft(today, workingHours) })}>
+          <Pill tone="primary" onClick={() => openSheet({ mode: "create", draft: draftForNow(today, workingHours) })}>
             Log time
           </Pill>
         </div>
@@ -433,22 +436,3 @@ export const TimesheetPage: React.FC<Props> = ({ workingHours, onGoToProjects, o
     </>
   );
 };
-
-/**
- * A new manual entry defaults to the last full hour inside working hours —
- * the span somebody is most often catching up on.
- *
- * The "has today got a last hour yet" test is against the clock, not against
- * the arithmetic below: clamping first made `end` at least
- * `startMin + 60` for any sane configuration, so the fallback only ever fired
- * on a degenerate window and somebody opening the sheet at 07:00 on a
- * 09:00–17:00 day was handed 09:00–10:00 — an hour that has not happened.
- */
-function defaultDraft(today: string, workingHours: WorkingHours): EntryDraft {
-  const now = minutesOfDay(new Date().toISOString());
-  if (now < workingHours.startMin + 60) {
-    return draftForSpan(addDaysStr(today, -1), workingHours.endMin - 60, workingHours.endMin);
-  }
-  const end = Math.min(workingHours.endMin, Math.floor(now / 60) * 60);
-  return draftForSpan(today, Math.max(workingHours.startMin, end - 60), end);
-}

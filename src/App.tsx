@@ -4,6 +4,8 @@ import { IdleSheet } from "./components/IdleSheet";
 import { AutoStopSheet } from "./components/AutoStopSheet";
 import { EntrySheet, draftForEntry, draftForSpan, type EntryDraft } from "./components/EntrySheet";
 import { SettingsSheet } from "./components/SettingsSheet";
+import { ShortcutsSheet } from "./components/ShortcutsSheet";
+import { useShortcuts } from "./hooks/useShortcuts";
 import { TimerNavStatus } from "./components/TimerNavStatus";
 import { Pill } from "./components/Pill";
 import { formatMinutes, useTimer } from "./hooks";
@@ -112,6 +114,7 @@ const AppContent: React.FC<{ theme: Theme; onToggleTheme: () => void; userName: 
   const { targetHours, setTargetHours } = useWeeklyTarget();
   const { workingHours, setWorkingHours } = useWorkingHours();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
   const navItems = useMemo(() => {
     if (!isManager) return NAV_ITEMS;
@@ -231,6 +234,13 @@ const AppContent: React.FC<{ theme: Theme; onToggleTheme: () => void; userName: 
     return () => window.removeEventListener("keydown", onKey);
   }, [timer.isRunning, timer.pendingStopAt, stop, stopAt, handleStart]);
 
+  // Single keys: 1–5 (6 with Team) switch page in sidebar order, ? lists them.
+  // The page-level ones (N, [ ] T) live on their pages, next to what they act on.
+  useShortcuts({
+    "?": () => setShortcutsOpen(true),
+    ...Object.fromEntries(navItems.map((item, i) => [String(i + 1), () => setPage(item.key)])),
+  });
+
   const goToProjects = useCallback(() => setPage("projects"), []);
   const nowMinutes = minutesOfDay(new Date().toISOString());
 
@@ -278,6 +288,9 @@ const AppContent: React.FC<{ theme: Theme; onToggleTheme: () => void; userName: 
           <div className="sidebar__user-name">{userName}</div>
           <button type="button" className="sidebar__setting" onClick={onToggleTheme}>
             Appearance · {theme === "dark" ? "Dark" : "Light"}
+          </button>
+          <button type="button" className="sidebar__setting" onClick={() => setShortcutsOpen(true)} aria-keyshortcuts="?">
+            Keyboard shortcuts · ?
           </button>
           <button type="button" className="sidebar__setting" onClick={() => setSettingsOpen(true)}>
             Working hours · {clockAt(workingHours.startMin)}–{clockAt(workingHours.endMin)}
@@ -333,6 +346,10 @@ const AppContent: React.FC<{ theme: Theme; onToggleTheme: () => void; userName: 
           two have to agree: Settings is the one sheet a user can leave open
           while something else arrives, and must-choose prompts come after it
           so they sit above it as well as receiving the keys. */}
+      {shortcutsOpen && (
+        <ShortcutsSheet timerChord={SHORTCUT_HINT} isManager={isManager} onClose={() => setShortcutsOpen(false)} />
+      )}
+
       {settingsOpen && (
         <SettingsSheet
           workingHours={workingHours}
