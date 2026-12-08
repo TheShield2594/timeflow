@@ -5,6 +5,7 @@ import { AutoStopSheet } from "./components/AutoStopSheet";
 import { EntrySheet, draftForEntry, draftForSpan, type EntryDraft } from "./components/EntrySheet";
 import { SettingsSheet } from "./components/SettingsSheet";
 import { TimerNavStatus } from "./components/TimerNavStatus";
+import { Pill } from "./components/Pill";
 import { formatMinutes, useTimer } from "./hooks";
 import { useTeamContext } from "./hooks/useTeam";
 import { useIdleGuard } from "./hooks/useIdleGuard";
@@ -60,13 +61,18 @@ const IS_MAC = detectMac();
 const SHORTCUT_HINT = IS_MAC ? "⌘ ." : "Ctrl + .";
 
 const App: React.FC = () => {
-  const { user, authError } = useAppBootstrap();
+  const { user, authError, retry } = useAppBootstrap();
   // Theme lives above sign-in so the loading screen renders in the right
   // colours too (it's applied via data-theme on <html>).
   const { theme, toggleTheme } = useTheme();
 
   if (authError) {
-    return <div className="loading">Sign-in failed: {authError}</div>;
+    return (
+      <div className="loading" role="alert">
+        <div>Sign-in failed: {authError}</div>
+        <Pill tone="primary" onClick={retry}>Try again</Pill>
+      </div>
+    );
   }
   if (!user) {
     return <div className="loading">Signing in…</div>;

@@ -769,7 +769,7 @@ button.day-bar__seg--gap:hover { background: color-mix(in srgb, var(--warn) 30%,
 .main__scroll > * { width: 100%; max-width: 1200px; margin-inline: auto; }
 
 .loading {
-  display: flex; align-items: center; justify-content: center; height: 100dvh;
+  display: flex; flex-direction: column; gap: 16px; align-items: center; justify-content: center; height: 100dvh;
   color: var(--label-secondary); font-size: 17px; background: var(--canvas);
 }
 

@@ -213,6 +213,10 @@ export const EntrySheet: React.FC<Props> = ({
   // The date field can be cleared, and an empty one produces no instants at
   // all — say so rather than leaving Save inert with nothing explaining why.
   const dateError = !draft.date ? "Pick a date." : null;
+  // Save's last silent gate. The date and time errors above say their own
+  // piece; without a project there was nothing on screen explaining why Save
+  // stayed inert.
+  const projectError = !draft.projectId ? "Pick a project." : null;
   const canSave = !!draft.projectId && !!startDt && !!endDt && !timeError && !dateError
     && overnightMode !== "ask" && !saving;
 
@@ -642,6 +646,7 @@ export const EntrySheet: React.FC<Props> = ({
       )}
 
       {overlapNote && <p className="sheet__note sheet__note--warn">{overlapNote}</p>}
+      {projectError && <p className="sheet__note">{projectError}</p>}
       {dateError && <p className="form-error" role="alert">{dateError}</p>}
       {timeError && <p className="form-error" role="alert">{timeError}</p>}
       {overnightMode === "ask" && (
