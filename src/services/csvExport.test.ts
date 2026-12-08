@@ -156,6 +156,12 @@ describe("buildExportFilename", () => {
     expect(buildExportFilename("2026-03-01", "2026-03-31")).toBe("timeflow-2026-03-01-to-2026-03-31.csv");
   });
 
+  it("names a scoped export after its project, as a safe slug", () => {
+    expect(buildExportFilename("2026-10-01", "2026-10-31", "Member Portal / Phase 2"))
+      .toBe("timeflow-2026-10-01-to-2026-10-31-member-portal-phase-2.csv");
+    expect(buildExportFilename("2026-10-01", "2026-10-31", "???")).toBe("timeflow-2026-10-01-to-2026-10-31.csv");
+  });
+
   it("falls back to today when the range is open-ended", () => {
     expect(buildExportFilename()).toMatch(/^timeflow-\d{4}-\d{2}-\d{2}\.csv$/);
     expect(buildExportFilename("2026-03-01")).toMatch(/^timeflow-\d{4}-\d{2}-\d{2}\.csv$/);

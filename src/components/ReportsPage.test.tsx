@@ -151,6 +151,55 @@ describe("ReportsPage breakdowns", () => {
   });
 });
 
+describe("ReportsPage custom range (#209)", () => {
+  it("opens on the dates already on screen and reports exactly the span chosen", () => {
+    renderReports([
+      ...threeDays(60),                       // last week: 3h
+      entry(addDaysStr(lastWeekStart, -10), 120), // before it, outside the custom span
+    ]);
+    fireEvent.click(screen.getByRole("radio", { name: "Custom" }));
+
+    expect((screen.getByLabelText("From") as HTMLInputElement).value).toBe(lastWeekStart);
+    expect((screen.getByLabelText("To") as HTMLInputElement).value).toBe(addDaysStr(lastWeekStart, 6));
+    expect(screen.getAllByText("3h").length).toBeGreaterThan(0);
+
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: addDaysStr(lastWeekStart, -10) } });
+    expect(screen.getAllByText("5h").length).toBeGreaterThan(0);
+  });
+});
+
+describe("ReportsPage project scope (#209)", () => {
+  const mixed = () => [
+    ...threeDays(60),                      // Alpha 3h
+    ...[0, 1, 2].map((i) => entry(lastWeekDay(i), 40, "p2")), // Beta 2h, enough days to draw
+  ];
+
+  it("scopes the headline, tasks and export to the picked project, and clears again", () => {
+    renderReports(mixed());
+    expect(screen.getAllByText("5h").length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole("button", { name: /Beta/ }));
+
+    expect(screen.getAllByText("2h").length).toBeGreaterThan(0);
+    expect(screen.queryAllByText("5h")).toHaveLength(0);
+    expect(screen.getByText("Only Beta")).toBeTruthy();
+    // The list keeps every project, so there is still something to switch to.
+    expect(screen.getByRole("button", { name: /Alpha/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Beta/ }).getAttribute("aria-pressed")).toBe("true");
+
+    fireEvent.click(screen.getByRole("button", { name: "Show all projects" }));
+    expect(screen.getAllByText("5h").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Only Beta")).toBeNull();
+  });
+
+  it("clicking the picked project again clears the scope", () => {
+    renderReports(mixed());
+    fireEvent.click(screen.getByRole("button", { name: /Alpha/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Alpha/ }));
+    expect(screen.queryByText("Only Alpha")).toBeNull();
+  });
+});
+
 describe("ReportsPage empty range recovery", () => {
   it("names a period that does have data, and switches to it when clicked", () => {
     // Nothing last week, but time sitting further back — which the month or

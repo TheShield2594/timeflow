@@ -21,6 +21,10 @@ import { FloatingActionBar } from "./FloatingActionBar";
 import { Pill } from "./Pill";
 
 const PRESETS: RangePreset[] = ["thisWeek", "lastWeek", "month", "quarter"];
+// What the control offers. Custom is not among PRESETS because that list also
+// feeds the empty-range recovery, which can only offer a period it can resolve
+// without asking the reader for dates.
+const CONTROL_PRESETS: RangePreset[] = [...PRESETS, "custom"];
 
 /** Sentence-initial, because it opens the sparse-data line. */
 const PERIOD_NOUN: Record<RangePreset, string> = {
@@ -50,6 +54,10 @@ export const ReportsPage: React.FC = () => {
   const { entries, projects, tasks, refreshEntries } = useData();
   const today = useToday();
   const [range, setRange] = useState<RangeState>({ preset: "lastWeek", customFrom: "", customTo: "" });
+  // One project to scope the page to, picked from "Where it went". Everything
+  // but that list follows it — headline, delta, shape, tasks and the export —
+  // so the answer to "how much on X in October" is the page itself.
+  const [projectId, setProjectId] = useState<string | null>(null);
   const [rounding, setRounding] = useExportRounding();
 
   const { from, to } = useMemo(() => resolveRange(range, today), [range, today]);
@@ -66,11 +74,18 @@ export const ReportsPage: React.FC = () => {
   const status = useRangeStatus(from, to);
   const priorStatus = useRangeStatus(prior.from, prior.to);
 
-  const filtered = useMemo(() => filterEntriesForRange(entries, from, to), [entries, from, to]);
-  const priorFiltered = useMemo(
-    () => filterEntriesForRange(entries, prior.from, prior.to),
-    [entries, prior]
+  const inRange = useMemo(() => filterEntriesForRange(entries, from, to), [entries, from, to]);
+  const filtered = useMemo(
+    () => (projectId ? inRange.filter((e) => e.projectId === projectId) : inRange),
+    [inRange, projectId],
   );
+  const priorFiltered = useMemo(() => {
+    const before = filterEntriesForRange(entries, prior.from, prior.to);
+    // The delta is a claim about the same scope, or it compares a project to
+    // everything.
+    return projectId ? before.filter((e) => e.projectId === projectId) : before;
+  }, [entries, prior, projectId]);
+  const scopeName = projectId ? projects.find((p) => p.id === projectId)?.name : undefined;
 
   const totalMinutes = sumMinutes(filtered);
   const priorMinutes = sumMinutes(priorFiltered);
@@ -88,9 +103,13 @@ export const ReportsPage: React.FC = () => {
   const workedBuckets = chart.filter((p) => p.minutes > 0);
   const average = workedBuckets.length > 0 ? totalMinutes / workedBuckets.length : 0;
 
+  // Built from the whole range, not the scoped entries: scoped, the list would
+  // collapse to the one project and there'd be nothing left to switch to. Its
+  // percentages stay shares of everything in the range.
+  const rangeMinutes = sumMinutes(inRange);
   const projectRows = useMemo(
-    () => buildProjectBreakdown(filtered, projects, totalMinutes).slice(0, 6),
-    [filtered, projects, totalMinutes]
+    () => buildProjectBreakdown(inRange, projects, rangeMinutes).slice(0, 6),
+    [inRange, projects, rangeMinutes]
   );
   const taskRows = useMemo(
     () => buildTaskBreakdown(filtered, tasks, projects, 6),
@@ -112,8 +131,8 @@ export const ReportsPage: React.FC = () => {
     const candidates = PRESETS
       .filter((preset) => preset !== range.preset)
       .map((preset) => ({ preset, label: RANGE_LABEL[preset], ...resolveRange({ preset, customFrom: "", customTo: "" }, today) }));
-    return findNarrowestRangeWithData(entries, candidates);
-  }, [isEmpty, entries, range.preset, today]);
+    return findNarrowestRangeWithData(projectId ? entries.filter((e) => e.projectId === projectId) : entries, candidates);
+  }, [isEmpty, entries, range.preset, today, projectId]);
 
   return (
     <>
@@ -125,9 +144,33 @@ export const ReportsPage: React.FC = () => {
         <SegmentedControl
           ariaLabel="Report period"
           value={range.preset}
-          onChange={(preset) => setRange((r) => ({ ...r, preset }))}
-          options={PRESETS.map((preset) => ({ value: preset, label: RANGE_LABEL[preset] }))}
+          onChange={(preset) => setRange((r) => (
+            // Opening Custom on the dates already on screen, so it is an edit
+            // of the period being read rather than a blank that reads as today.
+            preset === "custom" && !r.customFrom && !r.customTo
+              ? { preset, customFrom: from, customTo: to }
+              : { ...r, preset }
+          ))}
+          options={CONTROL_PRESETS.map((preset) => ({ value: preset, label: RANGE_LABEL[preset] }))}
         />
+        {range.preset === "custom" && (
+          <>
+            <input
+              className="input" type="date" aria-label="From"
+              value={range.customFrom} onChange={(e) => setRange((r) => ({ ...r, customFrom: e.target.value }))}
+            />
+            <input
+              className="input" type="date" aria-label="To"
+              value={range.customTo} onChange={(e) => setRange((r) => ({ ...r, customTo: e.target.value }))}
+            />
+          </>
+        )}
+        {scopeName && (
+          <div className="page__toolbar-right">
+            <span className="t-subhead t-secondary">Only {scopeName}</span>
+            <Pill tone="quiet" onClick={() => setProjectId(null)}>Show all projects</Pill>
+          </div>
+        )}
       </div>
 
       <div className="t-group-label t-secondary" style={{ marginTop: 28 }}>{rangeLabel(from, to)}</div>
@@ -150,7 +193,7 @@ export const ReportsPage: React.FC = () => {
         <div className="empty">
           <div className="empty__title t-title2">
             {isEmpty
-              ? "Nothing tracked in this period"
+              ? `Nothing tracked in this period${scopeName ? ` on ${scopeName}` : ""}`
               : `${3 - trackedDays === 1 ? "One more day" : "Two more days"} and this becomes useful`}
           </div>
           <p className="empty__body t-body">
@@ -237,7 +280,15 @@ export const ReportsPage: React.FC = () => {
               <h2 className="t-title2">Where it went</h2>
               <div className="prop-list">
                 {projectRows.map((row) => (
-                  <div key={row.project.id} className="prop-row">
+                  // A button, not a row with a click handler: picking a project
+                  // is an action, and has to be reachable and announced as one.
+                  <button
+                    type="button"
+                    key={row.project.id}
+                    className="prop-row prop-row--pick"
+                    aria-pressed={projectId === row.project.id}
+                    onClick={() => setProjectId((cur) => (cur === row.project.id ? null : row.project.id))}
+                  >
                     <span className="prop-row__name">{row.project.name}</span>
                     {/* The percentages come allocated, not rounded row by row:
                         they are read as one stack and added up by eye, so
@@ -247,12 +298,12 @@ export const ReportsPage: React.FC = () => {
                       <span
                         className="prop-row__fill"
                         style={{
-                          width: `${(row.minutes / Math.max(1, totalMinutes)) * 100}%`,
+                          width: `${(row.minutes / Math.max(1, rangeMinutes)) * 100}%`,
                           "--pc": row.project.color || DEFAULT_PROJECT_COLOR,
                         } as React.CSSProperties}
                       />
                     </span>
-                  </div>
+                  </button>
                 ))}
               </div>
             </div>
@@ -280,7 +331,7 @@ export const ReportsPage: React.FC = () => {
       >
         <Pill
           tone="primary"
-          onClick={() => exportToCSV(filtered, projects, tasks, buildExportFilename(from, to), rounding)}
+          onClick={() => exportToCSV(filtered, projects, tasks, buildExportFilename(from, to, scopeName), rounding)}
           // A partial file looks exactly like a complete one once it's
           // somewhere else, so nothing is written until the period is held.
           disabled={isEmpty || status !== "ready"}

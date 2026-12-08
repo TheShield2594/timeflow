@@ -1192,6 +1192,9 @@ input.timer-hero__desc::placeholder { color: var(--label-secondary); }
 
 .prop-list { display: flex; flex-direction: column; gap: 18px; margin-top: 16px; }
 .prop-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: baseline; }
+.prop-row--pick { width: 100%; padding: 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+.prop-row--pick:hover .prop-row__name,
+.prop-row--pick[aria-pressed="true"] .prop-row__name { text-decoration: underline; text-underline-offset: 4px; }
 .prop-row__name { font-size: 17px; line-height: 22px; font-weight: 600; color: var(--label); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .prop-row__value { font-size: 15px; line-height: 20px; color: var(--label-secondary); }
 .prop-row__track { grid-column: 1 / -1; height: 10px; border-radius: 5px; background: color-mix(in srgb, var(--separator) 60%, transparent); overflow: hidden; }
