@@ -359,3 +359,23 @@ describe("hasForeignUserEntries", () => {
     expect(hasForeignUserEntries(entries, "user-1")).toBe(true);
   });
 });
+
+describe("isNotFoundError message fallback (#196)", () => {
+  it("reads a status carried only in the message", () => {
+    expect(isNotFoundError(new Error("Request failed with status code 404"))).toBe(true);
+    expect(isNotFoundError(new Error("404 Not Found"))).toBe(true);
+    expect(isNotFoundError(new Error("HTTP 404."))).toBe(true);
+  });
+
+  it("is not fooled by digits inside an id, a timestamp or a count", () => {
+    expect(isNotFoundError(new Error("failed (correlation 5f3a2c10-404b-4d1e-9a77-0c1d2e3f4a5b)"))).toBe(false);
+    expect(isNotFoundError(new Error("at 12:04:04.404Z the connector timed out"))).toBe(false);
+    expect(isNotFoundError(new Error("server error 1404 rows affected"))).toBe(false);
+    expect(isNotFoundError(new Error("version 4.404 rejected"))).toBe(false);
+  });
+
+  it("still trusts a real status field over the message", () => {
+    expect(isNotFoundError(Object.assign(new Error("boom"), { status: 404 }))).toBe(true);
+    expect(isNotFoundError(Object.assign(new Error("not found"), { status: 500 }))).toBe(false);
+  });
+});
