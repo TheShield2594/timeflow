@@ -43,6 +43,12 @@ npm run build         # tsc && vite build
 
 `npx vitest` (no `run`) starts the watcher.
 
+`npm run e2e` is a separate CI job: four Playwright flows in a real browser
+against `npm run dev` on mock data (`e2e/smoke.spec.ts`), for what jsdom cannot
+see — pointer capture and layout. It needs Chromium once:
+`npx playwright install chromium`. It is a tripwire, not a second suite; add a
+flow only for a bug the unit tests structurally could not catch.
+
 `npm run test:coverage` is what CI actually runs, and it enforces thresholds
 (`vitest.config.ts`). Raise them when the floor rises; never lower them to
 make a build pass.

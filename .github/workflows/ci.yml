@@ -52,6 +52,32 @@ jobs:
 
       - run: npm run build
 
+  # The browser tripwire (#214): a few flows jsdom structurally can't see (pointer
+  # capture, layout). Its own job so a red one reads as "a real browser
+  # disagrees", and so it runs beside the unit suite rather than after it.
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      # Same keytar fallback as build-and-test above.
+      - run: sudo apt-get update && sudo apt-get install -y libsecret-1-dev
+
+      - run: npm ci
+
+      - run: npx playwright install --with-deps chromium
+
+      # Starts `vite` itself (playwright.config.ts) on the mock data layer, in
+      # TZ=America/New_York like the unit suite.
+      - run: npm run e2e
+
   # Kept separate from build-and-test so a new advisory reads as "a dependency
   # is vulnerable", not "the tests broke".
   audit:
