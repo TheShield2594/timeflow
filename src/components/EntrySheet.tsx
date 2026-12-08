@@ -5,7 +5,7 @@ import {
   DATE_LOCALE, MINUTES_PER_DAY, addDaysStr, clockAt, isoAtMinutes, localDateStr, minutesOfDay,
   timeInputAt,
 } from "../utils/dates";
-import { isDirtyDraft, findDuplicateTask } from "../utils/forms";
+import { isDirtyDraft, findDuplicateTask, DuplicateTaskError } from "../utils/forms";
 import { findUntrackedGaps, type Gap } from "../utils/gaps";
 import { findOverlapping } from "../utils/overlaps";
 import { useToast } from "../contexts/ToastContext";
@@ -315,7 +315,13 @@ export const EntrySheet: React.FC<Props> = ({
     try {
       const task = await onAddTask({ projectId: draft.projectId, name, isActive: true });
       set({ taskId: task.id });
-    } catch {
+    } catch (err) {
+      // The server already had it (the local list was partial): same outcome
+      // as the local check above, so pick it.
+      if (err instanceof DuplicateTaskError) {
+        set({ taskId: err.existing.id });
+        return;
+      }
       // Toasted upstream — and the field reopens holding what was typed. The
       // clear above is what closes the double-submit path; a write that
       // *failed* left nothing to duplicate, so nothing is traded by handing

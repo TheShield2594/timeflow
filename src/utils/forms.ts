@@ -26,3 +26,16 @@ export function findDuplicateTask<T extends { name: string; isActive: boolean }>
   if (!wanted) return undefined;
   return tasks.find((t) => t.isActive && t.name.trim().toLowerCase() === wanted);
 }
+
+/**
+ * Thrown by `addTask` when the server already holds an active task of that
+ * name. The local list can be stale or partial (a read in flight, truncated or
+ * failed), so `findDuplicateTask` alone misses it (#221); the record found is
+ * carried so a picker can select it instead of filing a second one.
+ */
+export class DuplicateTaskError<T extends { name: string }> extends Error {
+  constructor(readonly existing: T) {
+    super(`A task named "${existing.name}" already exists`);
+    this.name = "DuplicateTaskError";
+  }
+}

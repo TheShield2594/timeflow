@@ -13,7 +13,7 @@ vi.mock("../generated", () => ({ MicrosoftDataverseService: {} }));
 
 const {
   mapEntry, mapEntryDate, entryToDataverse, mergeOver, hasForeignUserEntries,
-  deactivateTask, reactivateTask, getAllTasks, getTasksForProject,
+  deactivateTask, reactivateTask, getAllTasks, getTasksForProject, findActiveTaskByName, createTask,
   deactivateProject, reactivateProject, getProjects, updateTask,
   updateProject, isNotFoundError,
 } = await import("./dataverseService");
@@ -377,5 +377,20 @@ describe("isNotFoundError message fallback (#196)", () => {
   it("still trusts a real status field over the message", () => {
     expect(isNotFoundError(Object.assign(new Error("boom"), { status: 404 }))).toBe(true);
     expect(isNotFoundError(Object.assign(new Error("not found"), { status: 500 }))).toBe(false);
+  });
+});
+
+describe("findActiveTaskByName in the dev mock (#221)", () => {
+  it("matches an active task by name, ignoring case and space, within its project", async () => {
+    const a = await createTask({ projectId: "p1", name: "Code review", isActive: true });
+    await createTask({ projectId: "p2", name: "Planning", isActive: true });
+
+    expect((await findActiveTaskByName("p1", " code REVIEW "))?.id).toBe(a.id);
+    expect(await findActiveTaskByName("p1", "Planning")).toBeNull();
+  });
+
+  it("ignores an inactive task, which can only be reached by creating the name afresh", async () => {
+    await createTask({ projectId: "p1", name: "Old", isActive: false });
+    expect(await findActiveTaskByName("p1", "Old")).toBeNull();
   });
 });

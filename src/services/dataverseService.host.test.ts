@@ -30,7 +30,7 @@ const {
   updateTimeEntry, updateTask, updateProject, deactivateTask,
   getProjects, getOpenTimerEntry, isNotFoundError,
   getTimeEntries, extractPagingCookie, escapeXmlAttr,
-  createProject, createTask, createDraftTimerEntry, getTasksForProject, odataGuid,
+  createProject, createTask, findActiveTaskByName, createDraftTimerEntry, getTasksForProject, odataGuid,
 } = await import("./dataverseService");
 
 const ok = (row: Record<string, unknown> = {}) => ({ success: true, data: { dynamicProperties: row } });
@@ -727,5 +727,40 @@ describe("isNotFoundError", () => {
     expect(isNotFoundError(null)).toBe(false);
     expect(isNotFoundError(undefined)).toBe(false);
     expect(isNotFoundError("404")).toBe(false);
+  });
+});
+
+describe("findActiveTaskByName (#221)", () => {
+  const PROJECT = "11111111-1111-4111-8111-111111111111";
+  const row = (name: string, state = 0) => ({
+    ever_taskid: "22222222-2222-4222-8222-222222222222", _ever_project_value: PROJECT, ever_name: name, statecode: state,
+  });
+
+  it("asks the server for an active, case-folded match in that project", async () => {
+    sdk.ListRecordsWithOrganization.mockResolvedValue(page([row("Code review")]));
+
+    const found = await findActiveTaskByName(PROJECT, "  Code Review ");
+
+    expect(found?.name).toBe("Code review");
+    const args = sdk.ListRecordsWithOrganization.mock.calls[0];
+    const filter = args.find((a: unknown) => typeof a === "string" && a.includes("tolower"));
+    expect(filter).toBe(`_ever_project_value eq ${PROJECT} and statecode eq 0 and tolower(ever_name) eq 'code review'`);
+  });
+
+  it("doubles an apostrophe so a name cannot break out of the literal", async () => {
+    sdk.ListRecordsWithOrganization.mockResolvedValue(page([]));
+
+    await findActiveTaskByName(PROJECT, "x' or 'a'='a");
+
+    const filter = sdk.ListRecordsWithOrganization.mock.calls[0].find((a: unknown) => typeof a === "string" && a.includes("tolower"));
+    expect(filter).toContain("eq 'x'' or ''a''=''a'");
+  });
+
+  it("returns null when nothing matches, and never reads for a blank name", async () => {
+    sdk.ListRecordsWithOrganization.mockResolvedValue(page([]));
+    expect(await findActiveTaskByName(PROJECT, "Nope")).toBeNull();
+    sdk.ListRecordsWithOrganization.mockClear();
+    expect(await findActiveTaskByName(PROJECT, "   ")).toBeNull();
+    expect(sdk.ListRecordsWithOrganization).not.toHaveBeenCalled();
   });
 });

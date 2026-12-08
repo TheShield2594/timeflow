@@ -3,6 +3,7 @@ import type { Task } from "../types";
 import * as svc from "../services/dataverseService";
 import { reportTelemetry } from "../services/telemetry";
 import { useToast } from "../contexts/ToastContext";
+import { DuplicateTaskError } from "../utils/forms";
 import { tempId, isTempId, errMsg } from "./_shared";
 
 export function useTasks() {
@@ -107,6 +108,20 @@ export function useTasks() {
       return new Map([...prev, [data.projectId, [...existing, optimistic]]]);
     });
     try {
+      // The local list the callers checked can be partial — a read still in
+      // flight, truncated, or failed — so ask the server before filing a second
+      // record under a name it already holds (#221). A failed lookup falls
+      // through to the create: blocking every new task on a lookup outage is
+      // worse than the duplicate it narrows, which can be removed by hand.
+      const found = await svc.findActiveTaskByName(data.projectId, data.name).catch(() => null);
+      if (found) {
+        // The optimistic row gives way to the record that was already there.
+        setTasksByProject((prev) => {
+          const rest = (prev.get(data.projectId) ?? []).filter((t) => t.id !== optimistic.id && t.id !== found.id);
+          return new Map([...prev, [data.projectId, [...rest, found]]]);
+        });
+        throw new DuplicateTaskError(found);
+      }
       const real = await svc.createTask(data);
       // No server id means the connector dropped the response body. Keeping
       // the temp id leaves the task pickable and covered by the temp-id guards
@@ -124,6 +139,9 @@ export function useTasks() {
       }
       return resolved;
     } catch (err) {
+      // Not a failure: the callers pick the existing task, and nothing here
+      // should read as an error.
+      if (err instanceof DuplicateTaskError) throw err;
       setTasksByProject((prev) => {
         const existing = (prev.get(data.projectId) ?? []).filter((t) => t.id !== optimistic.id);
         return new Map([...prev, [data.projectId, existing]]);

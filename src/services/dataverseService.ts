@@ -32,6 +32,7 @@ import { MicrosoftDataverseService } from "../generated";
 import { DEFAULT_PROJECT_COLOR } from "../utils/colors";
 import { localDateStr, sameInstant } from "../utils/dates";
 import { reportTelemetry } from "./telemetry";
+import { findDuplicateTask } from "../utils/forms";
 
 // ---------------------------------------------------------------------------
 // Entity logical names (FetchXML, $filter on lookups) vs entity SET names
@@ -774,6 +775,28 @@ export async function getAllTasks(): Promise<Paged<Task>> {
     return complete(load<Task>(STORAGE_KEYS.tasks));
   }
   return mapPaged(await listAllPages(SETS.tasks, undefined, "ever_name asc"), mapTask);
+}
+
+/**
+ * The active task in `projectId` that `name` would duplicate, read from the
+ * source of truth rather than the caller's list, which may be partial (#221).
+ * Same comparison as `findDuplicateTask`: case and surrounding space ignored,
+ * inactive tasks don't count.
+ */
+export async function findActiveTaskByName(projectId: string, name: string): Promise<Task | null> {
+  const wanted = name.trim().toLowerCase();
+  if (!wanted) return null;
+  if (!isPowerAppsHost()) {
+    return findDuplicateTask(load<Task>(STORAGE_KEYS.tasks).filter((t) => t.projectId === projectId), wanted) ?? null;
+  }
+  // OData quotes a string by doubling its apostrophes; the value is otherwise
+  // inert inside the literal, unlike the unquoted GUID above.
+  const literal = wanted.replace(/'/g, "''");
+  const filter = `_ever_project_value eq ${odataGuid(projectId)} and statecode eq 0 and tolower(ever_name) eq '${literal}'`;
+  const { items } = mapPaged(await listAllPages(SETS.tasks, filter, undefined), mapTask);
+  // Re-checked locally: the filter narrows the read, but the comparison that
+  // decides "duplicate" stays the one the forms already use.
+  return findDuplicateTask(items, wanted) ?? null;
 }
 
 export async function createTask(data: Omit<Task, "id">): Promise<Task> {

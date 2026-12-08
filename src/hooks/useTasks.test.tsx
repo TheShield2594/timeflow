@@ -10,11 +10,12 @@
  * put it back if the server disagrees — and until #114 they were the least
  * covered.
  */
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, act, cleanup, waitFor } from "@testing-library/react";
 import { useTasks } from "./useTasks";
 import * as svc from "../services/dataverseService";
 import type { Task } from "../types";
+import { DuplicateTaskError } from "../utils/forms";
 
 /** The paged reads return `{ items, truncated }`; nothing here is truncated. */
 const paged = <T,>(items: T[]) => ({ items, truncated: null });
@@ -27,6 +28,7 @@ vi.mock("../services/dataverseService", () => ({
   getAllTasks: vi.fn(),
   getTasksForProject: vi.fn(),
   createTask: vi.fn(),
+  findActiveTaskByName: vi.fn(),
   updateTask: vi.fn(),
   deactivateTask: vi.fn(),
   reactivateTask: vi.fn(),
@@ -34,6 +36,10 @@ vi.mock("../services/dataverseService", () => ({
 
 const task = (over: Partial<Task> = {}): Task => ({
   id: "t1", projectId: "proj-1", name: "Design", isActive: true, ...over,
+});
+
+beforeEach(() => {
+  vi.mocked(svc.findActiveTaskByName).mockResolvedValue(null);
 });
 
 afterEach(() => {
@@ -78,6 +84,33 @@ async function mountedWith(initial: Task[]) {
 }
 
 describe("useTasks.addTask", () => {
+  it("refuses a name the server already holds even when the local list lacks it (#221)", async () => {
+    const result = await mountedWith([]);
+    const existing = task({ id: "server-7", name: "Code review" });
+    vi.mocked(svc.findActiveTaskByName).mockResolvedValue(existing);
+
+    let err: unknown;
+    await act(async () => {
+      err = await result.current.addTask({ projectId: "proj-1", name: "code review", isActive: true }).catch((e) => e);
+    });
+
+    expect(err).toBeInstanceOf(DuplicateTaskError);
+    expect((err as DuplicateTaskError<Task>).existing).toBe(existing);
+    expect(svc.createTask).not.toHaveBeenCalled();
+    // The missing record is merged in, so the picker can show what was chosen.
+    expect(result.current.tasks).toEqual([existing]);
+  });
+
+  it("creates anyway when the lookup itself fails, rather than blocking task creation", async () => {
+    const result = await mountedWith([]);
+    vi.mocked(svc.findActiveTaskByName).mockRejectedValue(new Error("throttled"));
+    vi.mocked(svc.createTask).mockImplementation(async (data) => ({ ...data, id: "server-1" }));
+
+    await act(async () => { await result.current.addTask({ projectId: "proj-1", name: "New", isActive: true }); });
+
+    expect(svc.createTask).toHaveBeenCalledTimes(1);
+  });
+
   it("shows the task immediately, then swaps in the server record", async () => {
     const result = await mountedWith([]);
     vi.mocked(svc.createTask).mockImplementation(async (data) => ({ ...data, id: "server-1" }));

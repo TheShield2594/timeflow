@@ -3,7 +3,7 @@ import type { Task } from "../types";
 import { formatMinutes, parseRatioInput } from "../hooks";
 import { useData } from "../contexts/DataContext";
 import { DEFAULT_PROJECT_COLOR } from "../utils/colors";
-import { findDuplicateTask } from "../utils/forms";
+import { findDuplicateTask, DuplicateTaskError } from "../utils/forms";
 import { useToast } from "../contexts/ToastContext";
 import { ListCard } from "./ListCard";
 import { SegmentedControl } from "./SegmentedControl";
@@ -251,7 +251,11 @@ export const ProjectsPage: React.FC = () => {
     }
     try {
       await addTask({ projectId, name, isActive: true });
-    } catch {
+    } catch (err) {
+      if (err instanceof DuplicateTaskError) {
+        toast(`This project already has a task named "${name}".`, "error");
+        return;
+      }
       // Toasted upstream — and the field comes back with what was typed in it.
       // The duplicate came from the double-submit path, which the clear above
       // still closes; a write that *failed* left nothing to duplicate, so
