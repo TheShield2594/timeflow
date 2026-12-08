@@ -209,3 +209,35 @@ describe("editing an entry (#205)", () => {
     expect(toastSpy).not.toHaveBeenCalled();
   });
 });
+
+describe("creating several entries as one act", () => {
+  const data = (n: number) => Array.from({ length: n }, (_, i) => ({
+    projectId: "p1", startTime: "2026-03-02T09:00:00Z", endTime: "2026-03-02T10:00:00Z",
+    durationMinutes: 60, date: "2026-03-02", description: `row ${i}`,
+  }));
+
+  it("toasts once, and Undo deletes exactly the rows that were written, with the raw delete", async () => {
+    const createEntry = vi.fn()
+      .mockResolvedValueOnce({ ...entry, id: "n1" })
+      .mockRejectedValueOnce(new Error("boom"))
+      .mockResolvedValueOnce({ ...entry, id: "n3" });
+    const { result, deps } = setup({ createEntry });
+
+    let count = 0;
+    await act(async () => { count = await result.current.createEntries(data(3), (n) => `Copied ${n}.`); });
+
+    expect(count).toBe(2);
+    expect(toastSpy).toHaveBeenCalledTimes(1);
+    expect(toastSpy.mock.calls[0][0]).toBe("Copied 2.");
+    await pressUndo();
+    expect(vi.mocked(deps.deleteEntry).mock.calls.map((c) => c[0])).toEqual(["n1", "n3"]);
+  });
+
+  it("offers no Undo when nothing was written", async () => {
+    const { result } = setup({ createEntry: vi.fn().mockRejectedValue(new Error("boom")) });
+
+    await act(async () => { await result.current.createEntries(data(2), (n) => `Copied ${n}.`); });
+
+    expect(toastSpy).not.toHaveBeenCalled();
+  });
+});

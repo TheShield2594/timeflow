@@ -3,12 +3,13 @@ import type { TimeEntry } from "../types";
 import { formatMinutes } from "../hooks";
 import { useData } from "../contexts/DataContext";
 import { overlappingMinutes } from "../utils/overlaps";
+import { copyEntriesToDate, previousWorkedDay } from "../utils/copyDay";
 import { OverlapMark } from "./OverlapMark";
 import { useRangeRequest } from "../contexts/DataRangeContext";
 import { useToday } from "../hooks/useToday";
 import { useEntriesOnDate } from "../hooks/useEntriesOnDate";
 import type { WorkingHours } from "../hooks/useWorkingHours";
-import { MINUTES_PER_DAY, addDaysStr, clockAt, friendlyDate, minutesBetween, minutesOfDay } from "../utils/dates";
+import { DATE_LOCALE, MINUTES_PER_DAY, addDaysStr, clockAt, friendlyDate, minutesBetween, minutesOfDay } from "../utils/dates";
 import { byId, indexById } from "../utils/entityIndex";
 import { findUntrackedGaps, missedWorkdayGap, type Gap } from "../utils/gaps";
 import { RANGE_LABEL, rangeLabel, resolveRange, type RangePreset, type RangeState } from "../utils/ranges";
@@ -84,8 +85,11 @@ type Row =
  * a hole in it should read as a day with a hole in it, in the same column and
  * at the same weight as the work either side.
  */
+const weekdayOf = (date: string) =>
+  new Date(`${date}T00:00:00`).toLocaleDateString(DATE_LOCALE, { weekday: "short" });
+
 export const TimesheetPage: React.FC<Props> = ({ workingHours, onGoToProjects, onContinue, timerBusy }) => {
-  const { entries, projects, tasks, rangeLoading, deleteEntry, editEntry, createEntry, loadTasksForProject, addTask } = useData();
+  const { entries, projects, tasks, rangeLoading, deleteEntry, editEntry, createEntry, createEntries, loadTasksForProject, addTask } = useData();
   const entriesOnDate = useEntriesOnDate();
   const today = useToday();
   const [sheet, setSheet] = useState<SheetState | null>(null);
@@ -138,6 +142,15 @@ export const TimesheetPage: React.FC<Props> = ({ workingHours, onGoToProjects, o
     }
     return map;
   }, [entries]);
+
+  // "Same as Mon" on a missed day. It asserts only what the user chose to: the
+  // copy carries no descriptions, and one Undo takes back every row it wrote.
+  const copyDay = (sourceDate: string, targetDate: string) => {
+    const copies = copyEntriesToDate(allByDate.get(sourceDate) ?? [], targetDate);
+    if (copies.length === 0) return;
+    void createEntries(copies, (n) =>
+      `Copied ${n} ${n === 1 ? "entry" : "entries"} from ${weekdayOf(sourceDate)} to ${weekdayOf(targetDate)}.`);
+  };
 
   const days = useMemo(() => {
     const byDate = new Map<string, TimeEntry[]>();
@@ -312,12 +325,20 @@ export const TimesheetPage: React.FC<Props> = ({ workingHours, onGoToProjects, o
                 {day.rows.map((row) => {
                   if (row.kind === "gap") {
                     const { gap } = row;
+                    // Only a day with nothing on it: a gap inside a worked day
+                    // is a hole in what was logged, not a day to repeat.
+                    const copyFrom = allByDate.has(day.date) ? null : previousWorkedDay(allByDate, day.date, from);
                     return (
                       <div key={`gap-${gap.startMin}`} className="list-gap-row">
                         <span className="gap-mark" />
                         <span className="timesheet__gap-text">
                           {formatMinutes(gap.endMin - gap.startMin)} untracked · {clockAt(gap.startMin)} – {clockAt(gap.endMin)}
                         </span>
+                        {copyFrom && (
+                          <Pill size="tiny" tone="quiet" onClick={() => copyDay(copyFrom, day.date)}>
+                            Copy {weekdayOf(copyFrom)}
+                          </Pill>
+                        )}
                         <Pill
                           size="tiny"
                           onClick={() => openSheet({ mode: "create", draft: draftForSpan(day.date, gap.startMin, gap.endMin) })}

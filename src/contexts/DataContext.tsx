@@ -49,6 +49,8 @@ export interface DataApi {
   isolationBreach: boolean;
 
   createEntry: (data: NewTimeEntry) => Promise<TimeEntry>;
+  /** Creates several as one act, with one Undo. See useUndoableMutations. */
+  createEntries: (data: NewTimeEntry[], message: (count: number) => string) => Promise<number>;
   /** Edits, then offers Undo unless told not to. See useUndoableMutations. */
   editEntry: (id: string, data: Partial<TimeEntry>, opts?: EditOptions) => Promise<TimeEntry>;
   /** Deletes, then offers Undo. See useUndoableMutations. */
@@ -106,7 +108,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     loadedRange: covered,
     rangeLoadFailed: loadFailed,
     isolationBreach,
-    createEntry, editEntry: undoable.editEntry, deleteEntry: undoable.deleteEntry, refreshEntries: refresh,
+    createEntry, createEntries: undoable.createEntries, editEntry: undoable.editEntry, deleteEntry: undoable.deleteEntry, refreshEntries: refresh,
     addProject, editProject, archiveProject: undoable.archiveProject, restoreProject,
     addTask, deleteTask: undoable.deleteTask, restoreTask, renameTask, loadTasksForProject,
   }), [

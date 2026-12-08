@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import type { Project, Task, TimeEntry } from "../types";
+import type { NewTimeEntry, Project, Task, TimeEntry } from "../types";
 import { useToast } from "../contexts/ToastContext";
 import { DATE_LOCALE, clockAt, minutesOfDay } from "../utils/dates";
 
@@ -23,6 +23,12 @@ export interface EditOptions {
 }
 
 export interface UndoableMutations {
+  /**
+   * Several creates reported as one act, with one Undo that takes back what
+   * was created. Resolves to how many were written; a failed one has already
+   * toasted its own error and doesn't stop the rest.
+   */
+  createEntries: (data: NewTimeEntry[], message: (count: number) => string) => Promise<number>;
   deleteEntry: (id: string) => Promise<void>;
   editEntry: (id: string, data: Partial<TimeEntry>, opts?: EditOptions) => Promise<TimeEntry>;
   deleteTask: (task: Task) => Promise<void>;
@@ -157,6 +163,28 @@ export function useUndoableMutations({
     return updated;
   }, [entries, editEntry, toast]);
 
+  const createEntriesWithUndo = useCallback(async (data: NewTimeEntry[], message: (count: number) => string) => {
+    const created: TimeEntry[] = [];
+    for (const item of data) {
+      try {
+        created.push(await createEntry(item));
+      } catch {
+        // Toasted by the hook; the others still land, and the Undo below
+        // covers exactly the ones that did.
+      }
+    }
+    if (created.length === 0) return 0;
+    toast(message(created.length), "info", {
+      label: "Undo",
+      onAction: () => {
+        // The raw delete: the wrapped one would answer with an Undo of its own
+        // for each row.
+        for (const entry of created) deleteEntry(entry.id).catch(() => { /* toasted by hook */ });
+      },
+    });
+    return created.length;
+  }, [createEntry, deleteEntry, toast]);
+
   const deleteTaskWithUndo = useCallback(async (task: Task) => {
     try {
       await deleteTask(task);
@@ -184,6 +212,7 @@ export function useUndoableMutations({
   }, [archiveProject, restoreProject, toast]);
 
   return {
+    createEntries: createEntriesWithUndo,
     deleteEntry: deleteEntryWithUndo,
     editEntry: editEntryWithUndo,
     deleteTask: deleteTaskWithUndo,

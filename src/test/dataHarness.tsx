@@ -26,6 +26,7 @@ export function makeDataApi(overrides: Partial<DataApi> = {}): DataApi {
     rangeLoadFailed: false,
     isolationBreach: false,
     createEntry: (async () => ({}) as TimeEntry),
+    createEntries: (async () => 0),
     editEntry: (async () => ({}) as TimeEntry),
     deleteEntry: noop,
     refreshEntries: noop,
