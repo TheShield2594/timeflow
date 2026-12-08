@@ -8,6 +8,7 @@ import { Gap, findUntrackedGaps } from "../utils/gaps";
 import { rangeLabel } from "../utils/ranges";
 import { byId, indexById } from "../utils/entityIndex";
 import { DEFAULT_PROJECT_COLOR } from "../utils/colors";
+import { useShortcuts } from "../hooks/useShortcuts";
 import {
   MINUTES_PER_DAY,
   PX_PER_MIN,
@@ -31,7 +32,7 @@ import { overlappingMinutes } from "../utils/overlaps";
 import { OverlapMark } from "./OverlapMark";
 import { useEntriesOnDate } from "../hooks/useEntriesOnDate";
 import type { WorkingHours } from "../hooks/useWorkingHours";
-import { EntrySheet, EntryDraft, EntrySaveData } from "./EntrySheet";
+import { EntrySheet, EntryDraft, EntrySaveData, draftForNow } from "./EntrySheet";
 import { FloatingActionBar } from "./FloatingActionBar";
 
 interface Props {
@@ -446,6 +447,10 @@ export const CalendarPage: React.FC<Props> = ({ workingHours }) => {
     setAnchor(d);
   };
   const goToday = () => setAnchor(new Date());
+  useShortcuts({
+    "[": prevWeek, "]": nextWeek, t: goToday,
+    n: () => setModal({ editingId: null, draft: draftForNow(today, workingHours) }),
+  });
 
   // Static entries (completed) — only recomputed when entries or today changes, not every tick.
   const staticPositionedByDate = useMemo(() => {

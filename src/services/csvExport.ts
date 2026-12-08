@@ -133,8 +133,12 @@ export function exportToCSV(
   URL.revokeObjectURL(url);
 }
 
-export function buildExportFilename(from?: string, to?: string): string {
+export function buildExportFilename(from?: string, to?: string, scope?: string): string {
   const today = localDateStr();
-  if (from && to) return `timeflow-${from}-to-${to}.csv`;
+  // A scoped export says so in its name: the file travels without the page,
+  // and a project's hours look just like everyone's once they are in a folder.
+  const slug = scope?.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  const suffix = slug ? `-${slug}` : "";
+  if (from && to) return `timeflow-${from}-to-${to}${suffix}.csv`;
   return `timeflow-${today}.csv`;
 }

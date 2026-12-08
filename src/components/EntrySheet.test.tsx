@@ -57,6 +57,19 @@ function renderSheet(over: Partial<React.ComponentProps<typeof EntrySheet>> = {}
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
+describe("EntrySheet disabled Save", () => {
+  it("says why when no project is picked, and stops once one is", () => {
+    renderSheet({ initial: draftForSpan(DATE, 10 * 60, 11 * 60, "") });
+    expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByText("Pick a project.")).not.toBeNull();
+  });
+
+  it("shows no project hint when one is set", () => {
+    renderSheet();
+    expect(screen.queryByText("Pick a project.")).toBeNull();
+  });
+});
+
 describe("EntrySheet payload", () => {
   it("writes ISO instants and a duration derived from them", async () => {
     const { onSave } = renderSheet();

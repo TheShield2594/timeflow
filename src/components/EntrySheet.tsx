@@ -5,7 +5,7 @@ import {
   DATE_LOCALE, MINUTES_PER_DAY, addDaysStr, clockAt, isoAtMinutes, localDateStr, minutesOfDay,
   timeInputAt,
 } from "../utils/dates";
-import { isDirtyDraft, findDuplicateTask } from "../utils/forms";
+import { isDirtyDraft, findDuplicateTask, DuplicateTaskError } from "../utils/forms";
 import { findUntrackedGaps, type Gap } from "../utils/gaps";
 import { findOverlapping } from "../utils/overlaps";
 import { useToast } from "../contexts/ToastContext";
@@ -213,6 +213,10 @@ export const EntrySheet: React.FC<Props> = ({
   // The date field can be cleared, and an empty one produces no instants at
   // all — say so rather than leaving Save inert with nothing explaining why.
   const dateError = !draft.date ? "Pick a date." : null;
+  // Save's last silent gate. The date and time errors above say their own
+  // piece; without a project there was nothing on screen explaining why Save
+  // stayed inert.
+  const projectError = !draft.projectId ? "Pick a project." : null;
   const canSave = !!draft.projectId && !!startDt && !!endDt && !timeError && !dateError
     && overnightMode !== "ask" && !saving;
 
@@ -315,7 +319,13 @@ export const EntrySheet: React.FC<Props> = ({
     try {
       const task = await onAddTask({ projectId: draft.projectId, name, isActive: true });
       set({ taskId: task.id });
-    } catch {
+    } catch (err) {
+      // The server already had it (the local list was partial): same outcome
+      // as the local check above, so pick it.
+      if (err instanceof DuplicateTaskError) {
+        set({ taskId: err.existing.id });
+        return;
+      }
       // Toasted upstream — and the field reopens holding what was typed. The
       // clear above is what closes the double-submit path; a write that
       // *failed* left nothing to duplicate, so nothing is traded by handing
@@ -636,6 +646,7 @@ export const EntrySheet: React.FC<Props> = ({
       )}
 
       {overlapNote && <p className="sheet__note sheet__note--warn">{overlapNote}</p>}
+      {projectError && <p className="sheet__note">{projectError}</p>}
       {dateError && <p className="form-error" role="alert">{dateError}</p>}
       {timeError && <p className="form-error" role="alert">{timeError}</p>}
       {overnightMode === "ask" && (
@@ -699,4 +710,23 @@ export function draftForEntry(entry: TimeEntry): EntryDraft {
     jiraTicket: entry.jiraTicket ?? "",
     ratio: entry.ratio !== undefined ? String(entry.ratio) : "",
   };
+}
+
+/**
+ * A new manual entry defaults to the last full hour inside working hours —
+ * the span somebody is most often catching up on.
+ *
+ * The "has today got a last hour yet" test is against the clock, not against
+ * the arithmetic below: clamping first made `end` at least
+ * `startMin + 60` for any sane configuration, so the fallback only ever fired
+ * on a degenerate window and somebody opening the sheet at 07:00 on a
+ * 09:00–17:00 day was handed 09:00–10:00 — an hour that has not happened.
+ */
+export function draftForNow(today: string, workingHours: WorkingHours): EntryDraft {
+  const now = minutesOfDay(new Date().toISOString());
+  if (now < workingHours.startMin + 60) {
+    return draftForSpan(addDaysStr(today, -1), workingHours.endMin - 60, workingHours.endMin);
+  }
+  const end = Math.min(workingHours.endMin, Math.floor(now / 60) * 60);
+  return draftForSpan(today, Math.max(workingHours.startMin, end - 60), end);
 }

@@ -166,6 +166,63 @@ describe("TimesheetPage missed days", () => {
   });
 });
 
+describe("TimesheetPage copy a worked day onto a missed one", () => {
+  /** A missed weekday and the weekday worked just before it. */
+  function missedAfterWorked() {
+    const missed = pastWeekday();
+    let worked = addDaysStr(missed, -1);
+    while ([0, 6].includes(new Date(`${worked}T00:00:00`).getDay())) worked = addDaysStr(worked, -1);
+    return { missed, worked };
+  }
+
+  it("offers the previous worked day, and writes its entries onto the missed one as a single act", () => {
+    const { missed, worked } = missedAfterWorked();
+    const createEntries = vi.fn().mockResolvedValue(2);
+    renderWithData(
+      <TimesheetPage workingHours={TEST_WORKING_HOURS} onContinue={vi.fn()} timerBusy={false} />,
+      {
+        entries: [
+          entry({ id: "a", date: worked, description: "Standup", taskId: "t1", ratio: 3 }),
+          entry({ id: "b", date: worked, startTime: `${worked}T13:00:00`, endTime: `${worked}T15:00:00`, durationMinutes: 120 }),
+        ],
+        projects,
+        createEntries,
+      },
+    );
+    fireEvent.click(screen.getByRole("radio", { name: "Custom" }));
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: worked } });
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: missed } });
+
+    fireEvent.click(within(groupFor(missed)).getByRole("button", { name: /^Copy / }));
+
+    expect(createEntries).toHaveBeenCalledTimes(1);
+    const [copies, message] = createEntries.mock.calls[0];
+    expect(copies).toHaveLength(2);
+    expect(copies[0]).toMatchObject({ projectId: "p1", taskId: "t1", ratio: 3, date: missed });
+    expect(copies[0]).not.toHaveProperty("description");
+    expect(message(2)).toMatch(/^Copied 2 entries from \w+ to \w+\.$/);
+  });
+
+  it("offers nothing when no earlier worked day is loaded, or inside a worked day", () => {
+    const logged = pastWeekday();
+    const missed = pastWeekday([logged]);
+    renderPage([entry({ id: "a", date: logged })], { from: missed, to: logged });
+    expect(screen.queryByRole("button", { name: /^Copy / })).toBeNull();
+  });
+});
+
+describe("TimesheetPage shortcuts (#207)", () => {
+  it("N opens a new-entry sheet, but not while typing in the search box", () => {
+    renderPage([entry({ id: "a", date: daysAgo(1) })]);
+    const search = screen.getByLabelText(/Search descriptions/);
+    fireEvent.keyDown(search, { key: "n" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    fireEvent.keyDown(document.body, { key: "n" });
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+});
+
 describe("TimesheetPage filtering", () => {
   it("searches description, project name and ticket together", () => {
     renderPage([

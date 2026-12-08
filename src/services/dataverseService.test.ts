@@ -13,7 +13,7 @@ vi.mock("../generated", () => ({ MicrosoftDataverseService: {} }));
 
 const {
   mapEntry, mapEntryDate, entryToDataverse, mergeOver, hasForeignUserEntries,
-  deactivateTask, reactivateTask, getAllTasks, getTasksForProject,
+  deactivateTask, reactivateTask, getAllTasks, getTasksForProject, findActiveTaskByName, createTask,
   deactivateProject, reactivateProject, getProjects, updateTask,
   updateProject, isNotFoundError,
 } = await import("./dataverseService");
@@ -357,5 +357,40 @@ describe("hasForeignUserEntries", () => {
   it("flags an entry as foreign if its stored userId merely drifted across sessions for the same person (known limitation, see comment)", () => {
     const entries = [makeEntry({ id: "e1", userId: "user-1-old-session-id" })];
     expect(hasForeignUserEntries(entries, "user-1")).toBe(true);
+  });
+});
+
+describe("isNotFoundError message fallback (#196)", () => {
+  it("reads a status carried only in the message", () => {
+    expect(isNotFoundError(new Error("Request failed with status code 404"))).toBe(true);
+    expect(isNotFoundError(new Error("404 Not Found"))).toBe(true);
+    expect(isNotFoundError(new Error("HTTP 404."))).toBe(true);
+  });
+
+  it("is not fooled by digits inside an id, a timestamp or a count", () => {
+    expect(isNotFoundError(new Error("failed (correlation 5f3a2c10-404b-4d1e-9a77-0c1d2e3f4a5b)"))).toBe(false);
+    expect(isNotFoundError(new Error("at 12:04:04.404Z the connector timed out"))).toBe(false);
+    expect(isNotFoundError(new Error("server error 1404 rows affected"))).toBe(false);
+    expect(isNotFoundError(new Error("version 4.404 rejected"))).toBe(false);
+  });
+
+  it("still trusts a real status field over the message", () => {
+    expect(isNotFoundError(Object.assign(new Error("boom"), { status: 404 }))).toBe(true);
+    expect(isNotFoundError(Object.assign(new Error("not found"), { status: 500 }))).toBe(false);
+  });
+});
+
+describe("findActiveTaskByName in the dev mock (#221)", () => {
+  it("matches an active task by name, ignoring case and space, within its project", async () => {
+    const a = await createTask({ projectId: "p1", name: "Code review", isActive: true });
+    await createTask({ projectId: "p2", name: "Planning", isActive: true });
+
+    expect((await findActiveTaskByName("p1", " code REVIEW "))?.id).toBe(a.id);
+    expect(await findActiveTaskByName("p1", "Planning")).toBeNull();
+  });
+
+  it("ignores an inactive task, which can only be reached by creating the name afresh", async () => {
+    await createTask({ projectId: "p1", name: "Old", isActive: false });
+    expect(await findActiveTaskByName("p1", "Old")).toBeNull();
   });
 });

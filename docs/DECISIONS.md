@@ -15,6 +15,7 @@ it isn't tracked.
 |---|---|---|---|---|
 | D-2 | Licence: the repo carries MIT while being a private, Everence-branded internal app | @TheShield2594 | — | *below* |
 | D-3 | `--accent` on things you can't act on: change the rule or the code | @TheShield2594 | — | [#202](https://github.com/TheShield2594/timeflow/issues/202) |
+| D-4 | CSV hours column: more decimals, or declare minutes the column to sum | Billing | — | [#198](https://github.com/TheShield2594/timeflow/issues/198) |
 
 D-1 (personal tasks) was settled on 2026-08-26 — see *Tasks are shared per
 project, deliberately* under Settled.
@@ -60,6 +61,22 @@ Two ways out, and either is fine as long as the file and the code agree:
 Left as-is until picked: option 2 is a one-line edit to CLAUDE.md and
 DESIGN.md, option 1 touches every chart and has to be re-checked against the
 contrast test.
+
+### D-4 — CSV hours don't sum to the minutes column
+
+`Duration (hours)` is rounded to two decimals per row, so three 50-minute rows
+export as 0.83 + 0.83 + 0.83 = 2.49h against 150 minutes = 2.50h. Anyone
+totalling hours disagrees with anyone totalling minutes.
+
+Two ways out, and billing consumes this file, so **the export has deliberately
+been left as-is** until they pick:
+
+1. **More decimals** (four lands within a minute over a month's rows). Changes
+   the column's look for whatever already reads it.
+2. **Declare `Duration (minutes)` the column to sum**, and say so wherever the
+   file is handed over. No change to the file; relies on readers knowing.
+
+Until then, minutes is the exact column.
 
 ---
 

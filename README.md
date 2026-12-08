@@ -11,6 +11,7 @@ Tracks time against projects and tasks, stores data in Microsoft Dataverse, and 
 |---|---|
 | Timer screen — running clock, the day as a bar, the week as a ring | ✅ |
 | Timer (start / stop, Ctrl/Cmd + . from anywhere in the app) | ✅ |
+| Single-key shortcuts (`1`–`6` pages, `N` new entry, `[` `]` `T` Calendar weeks, `?` lists them) | ✅ |
 | Stop sheet — confirm, correct and file the entry the stop just wrote | ✅ |
 | Project & task tagging | ✅ |
 | Timesheet view (grouped by day, with untracked gaps as rows) | ✅ |

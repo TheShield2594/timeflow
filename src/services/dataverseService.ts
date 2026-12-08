@@ -32,6 +32,7 @@ import { MicrosoftDataverseService } from "../generated";
 import { DEFAULT_PROJECT_COLOR } from "../utils/colors";
 import { localDateStr, sameInstant } from "../utils/dates";
 import { reportTelemetry } from "./telemetry";
+import { findDuplicateTask } from "../utils/forms";
 
 // ---------------------------------------------------------------------------
 // Entity logical names (FetchXML, $filter on lookups) vs entity SET names
@@ -104,6 +105,15 @@ function orgUrl(): string {
 // ---------------------------------------------------------------------------
 type Transience = "rejected" | "ambiguous" | "fatal";
 
+// Some SDK errors carry the status only in their message text. A bare
+// `includes("404")` read any digits as a status — a correlation GUID, a
+// timestamp, a row count — so a failed delete looked like "already gone" and a
+// failed stop PATCH fell through to a create (#196). The code has to stand
+// alone as a token: not inside a word, a GUID segment, a decimal or a clock time.
+function messageHasStatus(msg: string, code: number): boolean {
+  return new RegExp(`(?<![\\w.:-])${code}(?![\\w-]|[.:]\\d)`).test(msg);
+}
+
 function classifyError(err: unknown): Transience {
   // A network-level fetch failure is a bare TypeError with no status: the
   // request never completed, but we can't tell how far it got.
@@ -115,7 +125,7 @@ function classifyError(err: unknown): Transience {
     : 0;
   // Some SDK errors carry the status in the message string instead.
   const msg = typeof e.message === "string" ? e.message : "";
-  const has = (code: number) => status === code || msg.includes(String(code));
+  const has = (code: number) => status === code || messageHasStatus(msg, code);
 
   if (has(429) || has(503)) return "rejected";
   if (has(502) || has(504)) return "ambiguous";
@@ -767,6 +777,28 @@ export async function getAllTasks(): Promise<Paged<Task>> {
   return mapPaged(await listAllPages(SETS.tasks, undefined, "ever_name asc"), mapTask);
 }
 
+/**
+ * The active task in `projectId` that `name` would duplicate, read from the
+ * source of truth rather than the caller's list, which may be partial (#221).
+ * Same comparison as `findDuplicateTask`: case and surrounding space ignored,
+ * inactive tasks don't count.
+ */
+export async function findActiveTaskByName(projectId: string, name: string): Promise<Task | null> {
+  const wanted = name.trim().toLowerCase();
+  if (!wanted) return null;
+  if (!isPowerAppsHost()) {
+    return findDuplicateTask(load<Task>(STORAGE_KEYS.tasks).filter((t) => t.projectId === projectId), wanted) ?? null;
+  }
+  // OData quotes a string by doubling its apostrophes; the value is otherwise
+  // inert inside the literal, unlike the unquoted GUID above.
+  const literal = wanted.replace(/'/g, "''");
+  const filter = `_ever_project_value eq ${odataGuid(projectId)} and statecode eq 0 and tolower(ever_name) eq '${literal}'`;
+  const { items } = mapPaged(await listAllPages(SETS.tasks, filter, undefined), mapTask);
+  // Re-checked locally: the filter narrows the read, but the comparison that
+  // decides "duplicate" stays the one the forms already use.
+  return findDuplicateTask(items, wanted) ?? null;
+}
+
 export async function createTask(data: Omit<Task, "id">): Promise<Task> {
   if (!isPowerAppsHost()) {
     const task: Task = { ...data, id: uuid() };
@@ -1141,7 +1173,7 @@ export function isNotFoundError(err: unknown): boolean {
     : 0;
   if (status === 404) return true;
   const msg = typeof e.message === "string" ? e.message : "";
-  return msg.includes("404");
+  return messageHasStatus(msg, 404);
 }
 
 export async function deleteTimeEntry(id: string): Promise<void> {
