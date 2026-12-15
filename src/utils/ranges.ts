@@ -10,7 +10,7 @@ import {
   DATE_LOCALE, addDaysStr, localDateStr, weekStartStr,
 } from "./dates";
 
-export type RangePreset = "thisWeek" | "lastWeek" | "month" | "quarter" | "custom";
+export type RangePreset = "thisWeek" | "lastWeek" | "month" | "quarter" | "year" | "custom";
 
 export interface RangeState {
   preset: RangePreset;
@@ -23,6 +23,7 @@ export const RANGE_LABEL: Record<RangePreset, string> = {
   lastWeek: "Last week",
   month: "Month",
   quarter: "Quarter",
+  year: "Year",
   custom: "Custom",
 };
 
@@ -56,6 +57,9 @@ export function resolveRange(state: RangeState, todayStr: string = localDateStr(
   const start = new Date(`${todayStr}T00:00:00`);
   if (state.preset === "month") {
     start.setDate(1);
+  } else if (state.preset === "year") {
+    // Calendar year to date, for the same reason as the quarter below.
+    start.setMonth(0, 1);
   } else {
     // Calendar quarter, not "the last 90 days" — a quarter is what a report
     // is compared against.

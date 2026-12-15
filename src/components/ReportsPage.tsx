@@ -32,6 +32,7 @@ const PERIOD_NOUN: Record<RangePreset, string> = {
   lastWeek: "A week",
   month: "A month",
   quarter: "A quarter",
+  year: "A year",
   custom: "A range",
 };
 

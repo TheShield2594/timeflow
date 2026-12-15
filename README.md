@@ -32,7 +32,7 @@ Tracks time against projects and tasks, stores data in Microsoft Dataverse, and 
 | Light + dark theme | ✅ |
 | Dataverse backend wired (@microsoft/power-apps SDK) | ✅ |
 | Outlook meeting overlay + log-from-meeting, with per-subject muting | ✅ (connector wired; needs [DLP + consent](#outlook-calendar-overlay)) |
-| Manager Team view — direct/whole-line scope, missing-day flags, CSV export | ✅ (needs [hierarchy security](#manager-team-view-hierarchy-security)) |
+| Manager Team view — direct/whole-line scope, missing-day flags, month/quarter/year/custom reports, CSV export | ✅ (needs [hierarchy security](#manager-team-view-hierarchy-security)) |
 
 The **Timer** screen is the default landing page (`App.tsx`). Navigation is five
 items, six for managers.
@@ -255,7 +255,10 @@ Correct table-level security role configuration is required to keep each user's 
 #### Manager Team view (hierarchy security)
 
 The **Team** page (issue #61) shows a manager their direct reports' week —
-per-member day/week totals, missing-weekday flags, and a project rollup. It
+per-member day/week totals and missing-weekday flags — and, over a month,
+quarter, year or custom range, a team report: the shape of the period,
+per-person totals with weekdays logged, and a project rollup. Picking a
+person or a project narrows the page and its CSV export to it. It
 is built on Dataverse **Hierarchy security (Manager hierarchy)**, not on a
 loosened read filter, so the per-user isolation above is untouched:
 
@@ -527,7 +530,7 @@ src/
     CalendarPage.tsx       — Week calendar: drag to create, resize, reschedule
     ReportsPage.tsx        — Daily bars, project shares, top tasks
     ProjectsPage.tsx       — One list, tasks nested under the open project
-    TeamPage.tsx           — Manager view of the line's week + CSV export
+    TeamPage.tsx           — Manager view of the line's week or any period + CSV export
     EntrySheet.tsx         — One sheet, three modes: stop, edit, create
     IdleSheet.tsx          — Idle prompt (trim / keep / discard)
     AutoStopSheet.tsx      — What the 12h safety net did, and how to correct it

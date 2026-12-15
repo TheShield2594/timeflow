@@ -162,6 +162,11 @@ describe("buildExportFilename", () => {
     expect(buildExportFilename("2026-10-01", "2026-10-31", "???")).toBe("timeflow-2026-10-01-to-2026-10-31.csv");
   });
 
+  it("takes a prefix, so a team export can't be mistaken for a personal one", () => {
+    expect(buildExportFilename("2026-01-01", "2026-12-15", "Avery Example", "timeflow-team"))
+      .toBe("timeflow-team-2026-01-01-to-2026-12-15-avery-example.csv");
+  });
+
   it("falls back to today when the range is open-ended", () => {
     expect(buildExportFilename()).toMatch(/^timeflow-\d{4}-\d{2}-\d{2}\.csv$/);
     expect(buildExportFilename("2026-03-01")).toMatch(/^timeflow-\d{4}-\d{2}-\d{2}\.csv$/);
