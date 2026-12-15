@@ -168,6 +168,21 @@ describe("ReportsPage custom range (#209)", () => {
   });
 });
 
+describe("ReportsPage year", () => {
+  it("reads the calendar year to date, bucketed by month", () => {
+    renderReports([
+      ...threeDays(60),            // last week: 3h
+      entry("2026-01-05", 120),    // early in the year
+      entry("2025-12-31", 600),    // the year before: not counted
+    ]);
+    fireEvent.click(screen.getByRole("radio", { name: "Year" }));
+
+    expect(screen.getByText("January 1 – September 9")).toBeTruthy();
+    expect(screen.getAllByText("5h").length).toBeGreaterThan(0);
+    expect(screen.getByText("Jan")).toBeTruthy();
+  });
+});
+
 describe("ReportsPage project scope (#209)", () => {
   const mixed = () => [
     ...threeDays(60),                      // Alpha 3h

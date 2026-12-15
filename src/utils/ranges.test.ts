@@ -20,6 +20,11 @@ describe("resolveRange", () => {
       .toEqual({ from: "2026-07-01", to: WED });
   });
 
+  it("resolves year to the calendar year, ending today", () => {
+    expect(resolveRange({ preset: "year", customFrom: "", customTo: "" }, WED))
+      .toEqual({ from: "2026-01-01", to: WED });
+  });
+
   it("reads a reversed custom range as the span the user drew", () => {
     // Two date pickers get filled in either order. A reversed pair matches no
     // entry at all, so the page reads "nothing logged" for a window that does

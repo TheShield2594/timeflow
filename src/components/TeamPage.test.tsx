@@ -20,13 +20,14 @@ vi.mock("../services/userService", async (importOriginal) => ({
 vi.mock("../generated", () => ({ MicrosoftDataverseService: {} }));
 
 const getTeamTimeEntries = vi.fn<(from: string, to: string) => Promise<TeamEntry[]>>();
+let truncatedMessage: string | null = null;
 vi.mock("../services/teamService", () => ({
   // The service returns `{ items, truncated }` (#115); these tests care about
   // the rows, so the wrapper supplies the envelope and each test keeps
   // returning a plain array.
   getTeamTimeEntries: async (from: string, to: string) => ({
     items: await getTeamTimeEntries(from, to),
-    truncated: null,
+    truncated: truncatedMessage ? { message: truncatedMessage } : null,
   }),
 }));
 
@@ -39,6 +40,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  truncatedMessage = null;
   vi.useRealTimers();
   vi.clearAllMocks();
 });
@@ -69,6 +71,7 @@ function entry(overrides: Partial<TeamEntry>): TeamEntry {
 
 const projects = [
   { id: "p1", name: "Project One", color: "#719500", isActive: true, createdAt: "" },
+  { id: "p2", name: "Project Two", color: "#0071e3", isActive: true, createdAt: "" },
 ];
 const tasks: Task[] = [];
 
@@ -223,5 +226,124 @@ describe("TeamPage export controls", () => {
     fireEvent.click(screen.getByRole("option", { name: "round up to 15 min" }));
     expect(localStorage.getItem("tt_team_export_rounding")).toBe("up15");
     expect(localStorage.getItem("tt_export_rounding")).toBeNull();
+  });
+});
+
+describe("TeamPage period report", () => {
+  /** The exported file's name and text. */
+  async function captureExport(): Promise<{ filename: string; csv: string }> {
+    let captured: Blob | undefined;
+    let filename = "";
+    Object.defineProperty(URL, "createObjectURL", { value: vi.fn((blob: Blob) => { captured = blob; return "blob:mock"; }), configurable: true });
+    Object.defineProperty(URL, "revokeObjectURL", { value: vi.fn(), configurable: true });
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      filename = this.download;
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Export CSV/ }));
+    const csv = captured ? (await captured.text()).replace("﻿", "") : "";
+    return { filename, csv };
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  // Today is pinned to Wed 29 Jul 2026.
+  const yearRows = () => [
+    entry({ id: "a-1", date: "2026-02-03", durationMinutes: 300 }), // Avery, Project One
+    entry({ id: "a-2", date: "2026-07-27", durationMinutes: 120, projectId: "p2" }), // Avery, Project Two
+    entry({ id: "j-1", ownerId: "su-r2", ownerName: "Jordan Sample", userId: "su-r2", date: "2026-05-11", durationMinutes: 60 }),
+    // A running timer: no end, no duration yet. It must not count anywhere.
+    entry({ id: "j-run", ownerId: "su-r2", ownerName: "Jordan Sample", userId: "su-r2", date: "2026-07-29", endTime: undefined, durationMinutes: undefined }),
+  ];
+
+  async function openYear() {
+    getTeamTimeEntries.mockResolvedValue(yearRows());
+    renderTeam();
+    await screen.findByText("Avery Example");
+    fireEvent.click(screen.getByRole("radio", { name: "Year" }));
+    await screen.findByRole("heading", { name: "People" });
+  }
+
+  const memberRow = (name: string) => screen.getByText(name).closest<HTMLElement>(".team__member")!;
+
+  it("reads the calendar year to date and totals each person over it", async () => {
+    await openYear();
+    expect(getTeamTimeEntries).toHaveBeenLastCalledWith("2026-01-01", "2026-07-29");
+
+    expect(screen.getByText("8h")).toBeTruthy(); // 5h + 2h + 1h; the running timer adds nothing
+    expect(within(memberRow("Avery Example")).getByText("7h")).toBeTruthy();
+    expect(within(memberRow("Jordan Sample")).getByText("1h")).toBeTruthy();
+    // Weekdays with time over weekdays elapsed: 1 Jan – 29 Jul 2026 is thirty
+    // whole weeks, so 150.
+    expect(within(memberRow("Avery Example")).getByText("2 of 150")).toBeTruthy();
+
+    const where = screen.getByRole("heading", { name: "Where it went" }).parentElement!;
+    expect(within(where).getByText("6h · 75%")).toBeTruthy();
+    expect(within(where).getByText("2h · 25%")).toBeTruthy();
+  });
+
+  it("narrows the headline, the people and the export to a picked project", async () => {
+    await openYear();
+    fireEvent.click(screen.getByRole("button", { name: /Project Two/ }));
+
+    expect(screen.getByText("Only Project Two")).toBeTruthy();
+    expect(screen.getByText(/logged by 1 person on Project Two/)).toBeTruthy();
+    // Jordan logged nothing on Project Two, so isn't listed against it.
+    expect(screen.queryByText("Jordan Sample")).toBeNull();
+
+    const { filename, csv } = await captureExport();
+    expect(filename).toBe("timeflow-team-2026-01-01-to-2026-07-29-project-two.csv");
+    expect(csv.trim().split("\n")).toHaveLength(2);
+    expect(csv).toContain("Project Two");
+
+    fireEvent.click(screen.getByRole("button", { name: "Show all projects" }));
+    expect(screen.getByText("Jordan Sample")).toBeTruthy();
+  });
+
+  it("narrows to a picked person, keeping the other people on offer", async () => {
+    await openYear();
+    fireEvent.click(memberRow("Jordan Sample"));
+
+    expect(screen.getByText("Only Jordan Sample")).toBeTruthy();
+    expect(screen.getByText(/logged by Jordan Sample/)).toBeTruthy();
+    expect(memberRow("Avery Example")).toBeTruthy();
+
+    const { filename, csv } = await captureExport();
+    expect(filename).toBe("timeflow-team-2026-01-01-to-2026-07-29-jordan-sample.csv");
+    // The running timer isn't a row anyone can bill from.
+    expect(csv.trim().split("\n")).toHaveLength(2);
+    expect(csv).not.toContain("Avery Example");
+  });
+
+  it("opens Custom on the week that was on screen, and reads the dates typed", async () => {
+    getTeamTimeEntries.mockResolvedValue([]);
+    renderTeam();
+    await screen.findByText("Avery Example");
+    fireEvent.click(screen.getByRole("button", { name: "Previous week" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Custom" }));
+
+    expect((screen.getByLabelText("From") as HTMLInputElement).value).toBe("2026-07-20");
+    expect((screen.getByLabelText("To") as HTMLInputElement).value).toBe("2026-07-26");
+
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-03-01" } });
+    expect(getTeamTimeEntries).toHaveBeenLastCalledWith("2026-03-01", "2026-07-26");
+  });
+
+  it("writes nothing while a newly chosen period is still loading", async () => {
+    await openYear();
+    expect(screen.getByRole("button", { name: /Export CSV/ }).hasAttribute("disabled")).toBe(false);
+
+    // The week's read never lands; the year's rows are still in hand.
+    getTeamTimeEntries.mockReturnValue(new Promise(() => {}));
+    fireEvent.click(screen.getByRole("radio", { name: "Week" }));
+    expect(screen.getByRole("button", { name: /Export CSV/ }).hasAttribute("disabled")).toBe(true);
+  });
+
+  it("says so when the read stopped early, and writes no partial file", async () => {
+    truncatedMessage = "Loading ever_timeentrieses exceeded 20 pages; partial data returned";
+    await openYear();
+    expect(screen.getByText(/too large to read in full/).closest("[role=alert]")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Export CSV/ }).hasAttribute("disabled")).toBe(true);
   });
 });
