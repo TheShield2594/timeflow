@@ -19,7 +19,7 @@ Tracks time against projects and tasks, stores data in Microsoft Dataverse, and 
 | Week calendar (24h grid, overlap layout, running session) | ✅ |
 | Calendar drag-to-reschedule + drag-to-resize (Shift + arrows by keyboard) | ✅ |
 | Untracked-gap detection (calendar, timesheet and day bar; one click to fill) | ✅ ([working hours are per user](#untracked-gap-detection)) |
-| Reports (daily bars with an average line, project shares, top tasks) | ✅ |
+| Reports (week, month, quarter, year or custom; bars with an average line, project shares, top tasks) | ✅ |
 | Projects management (create, edit, archive/restore) with tasks nested inline | ✅ |
 | Tasks (create, delete with undo) | ✅ |
 | Continue a past entry (one-click timer restart from the timer screen) | ✅ |

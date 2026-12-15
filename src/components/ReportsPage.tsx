@@ -20,7 +20,7 @@ import { SegmentedControl } from "./SegmentedControl";
 import { FloatingActionBar } from "./FloatingActionBar";
 import { Pill } from "./Pill";
 
-const PRESETS: RangePreset[] = ["thisWeek", "lastWeek", "month", "quarter"];
+const PRESETS: RangePreset[] = ["thisWeek", "lastWeek", "month", "quarter", "year"];
 // What the control offers. Custom is not among PRESETS because that list also
 // feeds the empty-range recovery, which can only offer a period it can resolve
 // without asking the reader for dates.
