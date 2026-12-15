@@ -330,6 +330,16 @@ describe("TeamPage period report", () => {
     expect(getTeamTimeEntries).toHaveBeenLastCalledWith("2026-03-01", "2026-07-26");
   });
 
+  it("writes nothing while a newly chosen period is still loading", async () => {
+    await openYear();
+    expect(screen.getByRole("button", { name: /Export CSV/ }).hasAttribute("disabled")).toBe(false);
+
+    // The week's read never lands; the year's rows are still in hand.
+    getTeamTimeEntries.mockReturnValue(new Promise(() => {}));
+    fireEvent.click(screen.getByRole("radio", { name: "Week" }));
+    expect(screen.getByRole("button", { name: /Export CSV/ }).hasAttribute("disabled")).toBe(true);
+  });
+
   it("says so when the read stopped early, and writes no partial file", async () => {
     truncatedMessage = "Loading ever_timeentrieses exceeded 20 pages; partial data returned";
     await openYear();

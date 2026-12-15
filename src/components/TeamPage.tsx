@@ -257,9 +257,9 @@ export const TeamPage: React.FC<Props> = ({ teamContext }) => {
     if (!isWeek) return focused.map((e) => ({ ...e, userDisplayName: e.ownerName, userId: e.ownerId }));
     const visible = new Set(scoped.map((row) => row.id));
     return entries
-      .filter((e) => e.ownerId && visible.has(e.ownerId))
+      .filter((e) => e.ownerId && visible.has(e.ownerId) && e.date >= from && e.date <= to)
       .map((e) => ({ ...e, userDisplayName: e.ownerName, userId: e.ownerId! }));
-  }, [isWeek, focused, entries, scoped]);
+  }, [isWeek, focused, entries, scoped, from, to]);
 
   const exportScope = [personName, projectName].filter(Boolean).join(" ");
   const handleExport = () =>
@@ -610,7 +610,16 @@ export const TeamPage: React.FC<Props> = ({ teamContext }) => {
         {/* A partial file looks exactly like a complete one once it's
             somewhere else, so nothing is written from a read that stopped
             early. */}
-        <Pill tone="primary" onClick={handleExport} disabled={exportEntries.length === 0 || Boolean(truncated)}>Export CSV</Pill>
+        <Pill
+          tone="primary"
+          onClick={handleExport}
+          // Loading counts too: the hook holds the last period's rows until
+          // the new read lands, and those must not leave under this period's
+          // file name.
+          disabled={loading || Boolean(error) || Boolean(truncated) || exportEntries.length === 0}
+        >
+          Export CSV
+        </Pill>
       </FloatingActionBar>
     </>
   );

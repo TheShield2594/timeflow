@@ -1286,6 +1286,11 @@ input.timer-hero__desc::placeholder { color: var(--label-secondary); }
 .team__member-track { height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--separator) 60%, transparent); overflow: hidden; }
 .team__member-fill { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
 .team__member-days { font-size: 15px; color: var(--label-secondary); text-align: center; }
+/* Beside the sidebar, a narrow window leaves the fixed columns more than the
+   row has, and the bar — the one flexible column — would go to zero. */
+@media (max-width: 900px) {
+  .team__member-head, .team__member { grid-template-columns: 128px minmax(48px, 1fr) 72px 96px; }
+}
 .team__more { display: block; width: 100%; text-align: center; margin-top: 16px; font-size: 15px; font-weight: 600; color: var(--accent); }
 .team__note { margin-top: 24px; font-size: 15px; line-height: 20px; color: var(--label-secondary); max-width: 76ch; text-wrap: pretty; }
 
