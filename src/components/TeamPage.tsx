@@ -370,8 +370,10 @@ export const TeamPage: React.FC<Props> = ({ teamContext }) => {
             value={search}
             onChange={(e) => { setSearch(e.target.value); setVisible(PAGE_SIZE); }}
           />
-          {/* Silent until the read lands: zero people while loading isn't zero matches. */}
-          <SearchStatus query={rows.length > 0 ? search : ""} count={scoped.length} noun={["person", "people"]} />
+          {/* Silent until the read lands. `rows` can't say so: it is seeded with
+              the direct reports, who are there while loading and after a failure.
+              Outside Week the list below is `members`, which a project narrows. */}
+          <SearchStatus query={loading || error ? "" : search} count={isWeek ? scoped.length : members.length} noun={["person", "people"]} />
         </div>
       </div>
 

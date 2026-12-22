@@ -10,6 +10,7 @@ import { useToday } from "../hooks/useToday";
 import { useEntriesOnDate } from "../hooks/useEntriesOnDate";
 import type { WorkingHours } from "../hooks/useWorkingHours";
 import { SearchStatus } from "./SearchStatus";
+import { useRangeStatus } from "../hooks/useRangeStatus";
 import { useShortcuts } from "../hooks/useShortcuts";
 import { DATE_LOCALE, MINUTES_PER_DAY, addDaysStr, clockAt, friendlyDate, minutesBetween, minutesOfDay } from "../utils/dates";
 import { byId, indexById } from "../utils/entityIndex";
@@ -109,6 +110,7 @@ export const TimesheetPage: React.FC<Props> = ({ workingHours, onGoToProjects, o
 
   const { from, to } = useMemo(() => resolveRange(range, today), [range, today]);
   useRangeRequest("timesheet", from, to);
+  const rangeStatus = useRangeStatus(from, to);
 
   const projectById = useMemo(() => indexById(projects), [projects]);
   const taskById = useMemo(() => indexById(tasks), [tasks]);
@@ -287,7 +289,8 @@ export const TimesheetPage: React.FC<Props> = ({ workingHours, onGoToProjects, o
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
-          <SearchStatus query={search} count={filtered.length} noun={["entry", "entries"]} />
+          {/* Silent until the whole range is held: a miss in half of it is not a miss. */}
+          <SearchStatus query={rangeStatus === "ready" ? search : ""} count={filtered.length} noun={["entry", "entries"]} />
         </div>
       </div>
 

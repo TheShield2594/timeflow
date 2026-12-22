@@ -929,7 +929,7 @@ input.timer-hero__desc::placeholder { color: var(--label-secondary); }
 }
 .skeleton--title { height: 34px; width: 180px; }
 .skeleton--line  { height: 15px; width: 220px; }
-.skeleton--clock { height: 92px; width: 320px; border-radius: 12px; }
+.skeleton--clock { height: 92px; width: 320px; max-width: 100%; border-radius: 12px; }
 .skeleton--bar   { height: 18px; border-radius: 9px; }
 .skeleton--row   { height: 56px; border-radius: var(--radius-card); }
 .skeleton--chart { height: 180px; }
@@ -1151,7 +1151,9 @@ input.timer-hero__desc::placeholder { color: var(--label-secondary); }
   position: absolute; top: 0; bottom: 0; right: 0; margin: 0;
   background: var(--canvas); opacity: 0; pointer-events: none;
 }
-.cal-ghost--compact .cal-ghost__mute { padding: 0 8px; }
+/* Tight so that Log keeps 24px clear beside it (WCAG 2.5.8) in the narrowest
+   column the grid draws, at 861px. */
+.cal-ghost--compact .cal-ghost__mute { padding: 0 3px; }
 .cal-ghost--compact:hover .cal-ghost__actions,
 .cal-ghost--compact:focus-within .cal-ghost__actions { opacity: 1; pointer-events: auto; }
 @media (hover: none) { .cal-ghost--compact .cal-ghost__actions { opacity: 1; pointer-events: auto; } }

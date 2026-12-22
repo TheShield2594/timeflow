@@ -283,6 +283,28 @@ describe("TeamPage period report", () => {
     expect(within(where).getByText("2h · 25%")).toBeTruthy();
   });
 
+  const announced = () => screen.getAllByRole("status").find((el) => el.className === "visually-hidden")!.textContent;
+
+  it("announces the people a picked project leaves, not everyone the name matches", async () => {
+    await openYear();
+    fireEvent.click(screen.getByRole("button", { name: /Project Two/ }));
+    fireEvent.change(screen.getByLabelText("Search people"), { target: { value: "jordan" } });
+    expect(announced()).toBe("No people match “jordan”");
+    fireEvent.change(screen.getByLabelText("Search people"), { target: { value: "avery" } });
+    expect(announced()).toBe("1 person found");
+  });
+
+  it("announces no result while the team read is out, or after it failed", async () => {
+    let fail!: (e: Error) => void;
+    getTeamTimeEntries.mockReturnValue(new Promise((_, reject) => { fail = reject; }));
+    renderTeam();
+    fireEvent.change(screen.getByLabelText("Search people"), { target: { value: "zzz" } });
+    expect(announced()).toBe("");
+    fail(new Error("offline"));
+    await screen.findByText(/read your team/);
+    expect(announced()).toBe("");
+  });
+
   it("narrows the headline, the people and the export to a picked project", async () => {
     await openYear();
     fireEvent.click(screen.getByRole("button", { name: /Project Two/ }));
