@@ -371,7 +371,9 @@ button.is-inline, .is-inline { min-height: 0; }
 button.list-row { min-height: 0; }
 button.list-row:hover, .list-row--hover:hover { background: var(--accent-tint-hover); }
 .list-row__hit { position: absolute; inset: 0; width: 100%; border-radius: var(--radius-block); }
-.list-row--hover > :not(.list-row__hit) { position: relative; pointer-events: none; }
+/* Continue is left out because it is positioned already: caught by this rule it
+   became a fourth grid item, which pushed every title right and grew the row. */
+.list-row--hover > :not(.list-row__hit, .list-row__continue) { position: relative; pointer-events: none; }
 .list-row--hover .jira-link { pointer-events: auto; }
 /* Sits left of the duration column, out of the title's way, and shows only
    when the row is hovered or something inside it has focus — so the resting
@@ -554,7 +556,12 @@ button.day-bar__seg--gap:hover { background: color-mix(in srgb, var(--warn) 30%,
   font-size: 15px; color: var(--label); cursor: pointer;
 }
 .dropdown__option--divided { border-bottom: 1px solid var(--separator); border-radius: 0; }
-.dropdown__option--active { background: color-mix(in srgb, var(--label) 6%, transparent); }
+/* The ring, not the tint, is what shows a keyboard user where they are: the
+   menu itself takes none, and 6% of label is 1.1:1 against its neighbours. */
+.dropdown__option--active {
+  background: color-mix(in srgb, var(--label) 6%, transparent);
+  outline: 2px solid var(--accent); outline-offset: -2px;
+}
 .dropdown__option-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dropdown__check { flex: none; width: 15px; height: 15px; color: var(--accent); }
 
@@ -573,7 +580,9 @@ button.day-bar__seg--gap:hover { background: color-mix(in srgb, var(--warn) 30%,
   outline-offset: 0;
 }
 .search { width: 240px; }
-.search::placeholder, .input::placeholder { color: var(--decor); }
+/* A placeholder is text, and WCAG gives it no discount: --decor put these at
+   2.7:1, on the one search field whose hint is the only visible label. */
+.search::placeholder, .input::placeholder { color: var(--label-secondary); }
 .search:focus-visible, .input:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
 /* Wide enough for the 12-hour value *and* the picker glyph the browser puts
    beside it: at 88px "04:00 PM" lost its meridiem behind the clock icon. */
@@ -651,6 +660,8 @@ button.day-bar__seg--gap:hover { background: color-mix(in srgb, var(--warn) 30%,
 .shortcuts__row { display: grid; grid-template-columns: 8.5em 1fr; gap: 16px; align-items: baseline; }
 .shortcuts__keys { margin: 0; color: var(--label); font-weight: 600; }
 .shortcuts__what { margin: 0; }
+.check-row { display: flex; align-items: center; gap: 12px; min-height: 44px; margin-top: 16px; cursor: pointer; }
+.check-row input { width: 24px; height: 24px; margin: 0; accent-color: var(--accent); }
 
 .sheet__note { margin-top: 10px; font-size: 13px; line-height: 18px; color: var(--label-secondary); }
 .sheet__note--warn { color: var(--warn); }
@@ -768,6 +779,9 @@ button.day-bar__seg--gap:hover { background: color-mix(in srgb, var(--warn) 30%,
 
 .main { display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
 .main__scroll { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; padding: 40px 48px 48px; }
+/* The action bar floats over the last 112px (its own 64 above the padding).
+   Without this, Tab counts a control behind it as already in view. */
+.main__scroll:has(.action-bar) { scroll-padding-bottom: 128px; }
 /* Capped so a row's title and its duration stay within one glance on an
    ultrawide monitor. The scroll container keeps the full width (its scrollbar
    stays at the window edge); the pages inside it are centred at the cap. */
@@ -1087,8 +1101,11 @@ input.timer-hero__desc::placeholder { color: var(--label-secondary); }
   color: var(--label);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+/* --label here too: the fill is mixed from whatever colour the project picked,
+   and --label-secondary fell to 4:1 on the dark theme's limes and yellows.
+   Weight and size are what rank these below the name. */
 .cal-entry__task, .cal-entry__time {
-  font-size: 12px; line-height: 16px; color: var(--label-secondary);
+  font-size: 12px; line-height: 16px; color: var(--label);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .cal-entry--running { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent); }
@@ -1111,18 +1128,39 @@ input.timer-hero__desc::placeholder { color: var(--label-secondary); }
     repeating-linear-gradient(135deg, color-mix(in srgb, var(--decor) 18%, transparent) 0 5px, transparent 5px 10px),
     var(--canvas);
 }
-/* Faded content, not a faded block: the canvas has to stay opaque for the
-   same reason it is there at all. */
-.cal-ghost--logged > * { opacity: 0.5; }
 .cal-ghost__log { display: block; width: 100%; text-align: left; }
 .cal-ghost__name { display: block; font-size: 13px; line-height: 17px; font-weight: 600; color: var(--label); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* One line, always. Wrapped ("11:00 / AM – 12:00 PM") it pushed Log and Hide
    below the bottom of a one-hour block, where overflow clipped them. */
 .cal-ghost__time { display: block; font-size: 12px; line-height: 16px; color: var(--label-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cal-ghost__actions { display: flex; gap: 8px; margin-top: 2px; }
+.cal-ghost__actions { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
 .cal-ghost__cta, .cal-ghost__log { font-size: 12px; font-weight: 600; color: var(--accent); min-height: 0; }
-.cal-ghost__mute { font-size: 12px; color: var(--label-secondary); min-height: 0; }
+.cal-ghost__mute { font-size: 12px; color: var(--label-secondary); min-height: 24px; min-width: 24px; }
 .cal-ghost__check { font-size: 12px; color: var(--accent); }
+/* A logged meeting steps back by weight and colour. Half opacity did it by
+   taking the name to 3.1:1. */
+.cal-ghost--logged .cal-ghost__name { font-weight: 400; color: var(--label-secondary); }
+
+/* Under an hour there is no room to stack, so Log takes the whole block and
+   Hide sits over its end when wanted: always there, it cost the name a third
+   of the column. */
+.cal-ghost--compact { padding: 0; }
+.cal-ghost--compact .cal-ghost__log { height: 100%; padding: 0 9px; }
+.cal-ghost--compact .cal-ghost__cta { display: none; }
+.cal-ghost--compact .cal-ghost__actions {
+  position: absolute; top: 0; bottom: 0; right: 0; margin: 0;
+  background: var(--canvas); opacity: 0; pointer-events: none;
+}
+.cal-ghost--compact .cal-ghost__mute { padding: 0 8px; }
+.cal-ghost--compact:hover .cal-ghost__actions,
+.cal-ghost--compact:focus-within .cal-ghost__actions { opacity: 1; pointer-events: auto; }
+@media (hover: none) { .cal-ghost--compact .cal-ghost__actions { opacity: 1; pointer-events: auto; } }
+
+/* A meeting that has been logged lies under its own entry, and Tab still
+   reaches it. Whatever holds keyboard focus comes to the front (WCAG 2.4.11);
+   the ring goes inside because the block clips. */
+.cal-ghost:has(:focus-visible), .cal-gap:has(:focus-visible) { z-index: 4; }
+.cal-ghost :focus-visible, .cal-gap :focus-visible { outline-offset: -2px; }
 
 /* Below the Outlook ghosts: a meeting is a thing that happened, an
    untracked gap is the absence of one, and where they overlap the thing
@@ -1130,7 +1168,9 @@ input.timer-hero__desc::placeholder { color: var(--label-secondary); }
 .cal-gap { position: absolute; left: 4px; right: 4px; z-index: 0; border-radius: var(--radius-block); min-height: 0; pointer-events: auto;
   background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--warn) 20%, transparent) 0 5px, transparent 5px 10px); }
 .cal-gap:hover { background: color-mix(in srgb, var(--warn) 18%, transparent); }
-.cal-gap__fill { font-size: 12px; font-weight: 600; color: var(--warn); padding: 4px 8px; }
+/* --label, not --warn: on its own hatch, over today's tint, --warn read at
+   3.9:1. The hatch carries the warning. */
+.cal-gap__fill { font-size: 12px; font-weight: 600; color: var(--label); padding: 4px 8px; }
 
 .cal-drag-preview, .cal-move-preview {
   position: absolute; left: 4px; right: 4px; z-index: 3; pointer-events: none;
@@ -1162,6 +1202,9 @@ input.timer-hero__desc::placeholder { color: var(--label-secondary); }
 @media (max-width: 860px) {
   .calendar__grid-wrap, .calendar__day-headers { display: none; }
   .cal-mobile-day-nav { display: flex; }
+  /* No dot in these two, so no column for one: it left the text unshrinkable. */
+  .cal-mobile-gap, .cal-mobile-ghost { grid-template-columns: minmax(0, 1fr) auto; }
+  .cal-mobile-gap__name, .cal-mobile-gap .cal-mobile-entry__time { display: block; }
   .cal-mobile-list { display: flex; }
 }
 
@@ -1182,7 +1225,9 @@ input.timer-hero__desc::placeholder { color: var(--label-secondary); }
 .reports__bar { background: var(--accent); border-radius: 6px 6px 2px 2px; min-height: 3px; }
 .reports__bar--empty { background: color-mix(in srgb, var(--decor) 30%, transparent); border-radius: 2px; }
 .reports__avg-line { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--decor); pointer-events: none; }
-.reports__avg-label { position: absolute; right: 0; font-size: 13px; line-height: 18px; color: var(--label-secondary); pointer-events: none; }
+.reports__avg-label { position: absolute; right: 0; font-size: 13px; line-height: 18px; color: var(--label-secondary); pointer-events: none;
+  /* It sits over whichever bar is last, and grey on the accent can't be read. */
+  background: var(--canvas); padding: 0 4px; border-radius: 4px; }
 .reports__bar-labels { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px; margin-top: 10px; }
 .reports__bar-label { text-align: center; }
 .reports__bar-day { font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--label-secondary); }
@@ -1289,7 +1334,7 @@ input.timer-hero__desc::placeholder { color: var(--label-secondary); }
 /* Beside the sidebar, a narrow window leaves the fixed columns more than the
    row has, and the bar — the one flexible column — would go to zero. */
 @media (max-width: 900px) {
-  .team__member-head, .team__member { grid-template-columns: 128px minmax(48px, 1fr) 72px 96px; }
+  .team__member-head, .team__member { grid-template-columns: 128px minmax(48px, 1fr) 88px 96px; }
 }
 .team__more { display: block; width: 100%; text-align: center; margin-top: 16px; font-size: 15px; font-weight: 600; color: var(--accent); }
 .team__note { margin-top: 24px; font-size: 15px; line-height: 20px; color: var(--label-secondary); max-width: 76ch; text-wrap: pretty; }
@@ -1324,3 +1369,128 @@ input.timer-hero__desc::placeholder { color: var(--label-secondary); }
 .error-boundary__body { margin-top: 8px; color: var(--label-secondary); text-wrap: pretty; }
 .error-boundary__actions { display: flex; gap: 12px; margin-top: 20px; }
 .error-boundary__detail { margin-top: 16px; font-size: 13px; line-height: 18px; color: var(--label-secondary); white-space: pre-wrap; }
+
+/* =====================================================================
+   NARROW WINDOWS — reflow (WCAG 1.4.10)
+
+   Not a phone layout: DECISIONS.md rules mobile out. This is what browser
+   zoom does to a desktop. 1280px at 400% is a 320 x 256 window, and somebody
+   who needs that must be able to read by scrolling one way.
+
+   860px is where the calendar already turns into a list. Below it the
+   sidebar folds behind Menu and the *document* scrolls: at 256px tall, a
+   fixed shell with a scroller inside it leaves nothing to read through.
+   ===================================================================== */
+.sidebar__menu { display: none; }
+
+@media (max-width: 860px) {
+  .app { display: block; height: auto; min-height: 100dvh; overflow: visible; }
+  .main { overflow: visible; }
+  .main__scroll { overflow: visible; padding: 24px 32px 32px; }
+  .banner-offline { height: auto; min-height: 44px; margin: 16px 32px 0; padding: 8px 14px; }
+
+  .sidebar { padding: 16px 32px; border-right: 0; border-bottom: 1px solid var(--separator); overflow: visible; }
+  .sidebar__top { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .sidebar__brand { padding: 0; }
+  .sidebar__menu {
+    display: inline-flex; align-items: center; gap: 8px; padding: 0 14px; border-radius: 999px;
+    font-size: 15px; font-weight: 600; color: var(--accent); background: var(--accent-tint);
+  }
+  .sidebar:not(.sidebar--open) .sidebar__nav,
+  .sidebar:not(.sidebar--open) .sidebar__foot { display: none; }
+  .sidebar__nav { margin-top: 16px; }
+  .sidebar__foot { margin-top: 16px; }
+
+  /* In the flow rather than floating: over a window this short it would hide
+     most of what it floats above, focus included. */
+  .action-bar { position: static; flex-wrap: wrap; gap: 12px; margin: 24px 0 0; padding: 12px 20px; border-radius: 24px; }
+  .action-bar__hint { flex-wrap: wrap; }
+  .timer-hero__idle-row .dropdown, .timer-hero__idle-row .dropdown__trigger { max-width: 100%; }
+  .toast-container { left: 16px; right: 16px; bottom: 16px; transform: none; }
+  .toast { height: auto; min-height: 52px; padding: 8px 20px; }
+
+  .page__head { flex-wrap: wrap; gap: 4px 24px; }
+  .page__toolbar-right { flex-wrap: wrap; margin-left: 0; }
+  .segmented { flex-wrap: wrap; height: auto; border-radius: 17px; }
+  /* Wrapped, the 44px bands would reach into the row above and take its clicks. */
+  .segmented__item::after { content: none; }
+
+  /* Past a week there are too many columns to letter, so the labels become
+     the list they are: one line per bar, in the bars' order. */
+  .reports__bar-labels--many { display: block; }
+  .reports__bar-labels--many .reports__bar-label { display: flex; align-items: baseline; justify-content: space-between; padding: 4px 0; }
+}
+
+/* 600 rather than 480 because of Continue: below that, the hover button reaches
+   the middle of the row, where a click meant to open the entry lands on it. */
+@media (max-width: 600px) {
+  .main__scroll { padding: 20px 16px 24px; }
+  .banner-offline { margin: 16px 16px 0; }
+  .sidebar { padding: 16px; }
+
+  .t-timer { font-size: 56px; line-height: 60px; }
+  .t-display { font-size: 34px; line-height: 40px; }
+  .t-large-title { font-size: 28px; line-height: 34px; }
+
+  /* Text that ellipses beside a wide column has nowhere else to be read, so
+     here it wraps. */
+  .list-row__title, .list-row__sub, .prop-row__name, .projects__task-name, .team__name-text,
+  .cal-mobile-entry__name, .cal-mobile-gap__name, .cal-mobile-ghost__name {
+    white-space: normal; overflow-wrap: anywhere;
+  }
+  .projects__name, .projects__sub { overflow-wrap: anywhere; }
+
+  .search { width: 100%; }
+  .action-bar { padding: 12px; }
+  .page__toolbar-right { width: 100%; }
+
+  .timer-hero { margin-top: 24px; }
+  .timer-hero__left, .timer-hero__desc-input { width: 100%; }
+  .timer-hero__desc-input { min-width: 0; flex: 1 1 100%; }
+  .timer-hero__meta { flex-wrap: wrap; }
+  .dropdown__trigger--chip { height: auto; padding-block: 8px; text-align: left; }
+  .dropdown__trigger--chip .dropdown__value { white-space: normal; }
+  .timer-page__day-head { flex-wrap: wrap; }
+  .week-rail__ring-row, .week-rail__target-edit { flex-wrap: wrap; }
+
+  /* Continue takes a line of its own: over the number, it hid the title. */
+  .list-row--hover .list-row__continue {
+    position: static; transform: none; grid-column: 2 / -1; justify-self: start;
+    opacity: 1; pointer-events: auto;
+  }
+
+  .projects__row { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .projects__bar { display: none; }
+  .projects__hours { min-width: 0; }
+  .projects__task-remove { opacity: 1; }
+
+  .reports__bars { gap: 4px; }
+  .reports__bar-labels { display: block; }
+  .reports__bar-label { display: flex; align-items: baseline; justify-content: space-between; padding: 4px 0; }
+  .prop-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+
+  /* The name goes above its own numbers. */
+  .team__grid-head, .team__row { grid-template-columns: repeat(5, minmax(0, 1fr)) 72px; gap: 8px; }
+  .team__grid-head > :first-child, .team__member-head { display: none; }
+  .team__row, .team__member { height: auto; padding: 10px 0; }
+  .team__row .team__name, .team__member .team__name { grid-column: 1 / -1; }
+  .team__member { grid-template-columns: minmax(0, 1fr) auto auto; }
+
+  .sheet-backdrop { padding: 8px; }
+  .sheet { max-height: calc(100dvh - 16px); padding: 20px 16px 16px; }
+  .sheet__nudge, .sheet__foot { flex-wrap: wrap; }
+  .sheet__foot-right { flex-wrap: wrap; }
+  .shortcuts__row { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .field-row { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 10px 0; }
+  .field-row__value { flex-wrap: wrap; justify-content: flex-start; }
+  .field-row__input, .field-row__select { text-align: left; text-align-last: left; }
+  .choice { height: auto; min-height: 52px; padding: 8px 16px; flex-wrap: wrap; gap: 0 16px; }
+  .banner-alarm { padding: 16px; }
+  .banner-alarm__actions { flex-wrap: wrap; }
+}
+
+/* Title and number side by side left the title one word wide. */
+@media (max-width: 400px) {
+  .list-row { grid-template-columns: auto minmax(0, 1fr); row-gap: 4px; }
+  .list-row__right { grid-column: 2; display: flex; align-items: baseline; gap: 8px; text-align: left; }
+}

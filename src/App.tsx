@@ -6,6 +6,7 @@ import { EntrySheet, draftForEntry, draftForSpan, type EntryDraft } from "./comp
 import { SettingsSheet } from "./components/SettingsSheet";
 import { ShortcutsSheet } from "./components/ShortcutsSheet";
 import { useShortcuts } from "./hooks/useShortcuts";
+import { useSingleKeyShortcuts } from "./hooks/useSingleKeyShortcuts";
 import { TimerNavStatus } from "./components/TimerNavStatus";
 import { Pill } from "./components/Pill";
 import { formatMinutes, useTimer } from "./hooks";
@@ -115,6 +116,10 @@ const AppContent: React.FC<{ theme: Theme; onToggleTheme: () => void; userName: 
   const { workingHours, setWorkingHours } = useWorkingHours();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  // Only a narrow or zoomed window ever shows Menu; elsewhere CSS leaves the
+  // sidebar standing and this is ignored.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
 
   const navItems = useMemo(() => {
     if (!isManager) return NAV_ITEMS;
@@ -241,6 +246,8 @@ const AppContent: React.FC<{ theme: Theme; onToggleTheme: () => void; userName: 
     ...Object.fromEntries(navItems.map((item, i) => [String(i + 1), () => setPage(item.key)])),
   });
 
+  const singleKeys = useSingleKeyShortcuts();
+
   const goToProjects = useCallback(() => setPage("projects"), []);
   const nowMinutes = minutesOfDay(new Date().toISOString());
 
@@ -256,21 +263,47 @@ const AppContent: React.FC<{ theme: Theme; onToggleTheme: () => void; userName: 
 
   return (
     <div className="app">
-      <aside className="sidebar">
-        <div className="sidebar__brand">
-          {/* The whole brandmark, never the symbol beside our own word: the
-              brand guide forbids both a new lock-up and added text. Dark mode
-              gets the guide's reversed version rather than no wordmark. */}
-          <img src={logoUrl} alt="Everence" className="sidebar__logo sidebar__logo--positive" />
-          <img src={logoReversedUrl} alt="Everence" className="sidebar__logo sidebar__logo--reversed" />
-          <div className="sidebar__app-name">TimeFlow</div>
+      <aside className={`sidebar${menuOpen ? " sidebar--open" : ""}`}>
+        <div className="sidebar__top">
+          <div className="sidebar__brand">
+            {/* The whole brandmark, never the symbol beside our own word: the
+                brand guide forbids both a new lock-up and added text. Dark mode
+                gets the guide's reversed version rather than no wordmark. */}
+            <img src={logoUrl} alt="Everence" className="sidebar__logo sidebar__logo--positive" />
+            <img src={logoReversedUrl} alt="Everence" className="sidebar__logo sidebar__logo--reversed" />
+            <div className="sidebar__app-name">TimeFlow</div>
+          </div>
+          <button
+            ref={menuButton}
+            type="button"
+            className="sidebar__menu"
+            aria-expanded={menuOpen}
+            aria-controls="sidebar-nav"
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            Menu
+            {/* The timer's state is on the Timer item, which this hides. */}
+            {!menuOpen && (
+              <TimerNavStatus
+                timer={timer}
+                projectColor={projects.find((p) => p.id === timer.projectId)?.color}
+              />
+            )}
+          </button>
         </div>
-        <nav className="sidebar__nav">
+        <nav id="sidebar-nav" className="sidebar__nav">
           {navItems.map(({ key, label }) => (
             <button
               key={key}
               className={`sidebar__link ${page === key ? "sidebar__link--active" : ""}`}
-              onClick={() => setPage(key)}
+              onClick={() => {
+                setPage(key);
+                if (!menuOpen) return;
+                // Closing hides the item that was just pressed, and focus with
+                // it, so hand focus to the button that brings it back.
+                setMenuOpen(false);
+                menuButton.current?.focus();
+              }}
               aria-current={page === key ? "page" : undefined}
             >
               {label}
@@ -289,8 +322,8 @@ const AppContent: React.FC<{ theme: Theme; onToggleTheme: () => void; userName: 
           <button type="button" className="sidebar__setting" onClick={onToggleTheme}>
             Appearance · {theme === "dark" ? "Dark" : "Light"}
           </button>
-          <button type="button" className="sidebar__setting" onClick={() => setShortcutsOpen(true)} aria-keyshortcuts="?">
-            Keyboard shortcuts · ?
+          <button type="button" className="sidebar__setting" onClick={() => setShortcutsOpen(true)} aria-keyshortcuts={singleKeys ? "?" : undefined}>
+            Keyboard shortcuts{singleKeys && " · ?"}
           </button>
           <button type="button" className="sidebar__setting" onClick={() => setSettingsOpen(true)}>
             Working hours · {clockAt(workingHours.startMin)}–{clockAt(workingHours.endMin)}

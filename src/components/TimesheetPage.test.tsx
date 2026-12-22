@@ -161,7 +161,7 @@ describe("TimesheetPage missed days", () => {
       expect(heading).not.toMatch(/Saturday|Sunday/);
     }
 
-    fireEvent.change(screen.getByLabelText(/Search descriptions/), { target: { value: "anything" } });
+    fireEvent.change(screen.getByLabelText(/Search entries/), { target: { value: "anything" } });
     expect(document.querySelectorAll(".list-gap-row").length).toBe(0);
   });
 });
@@ -214,7 +214,7 @@ describe("TimesheetPage copy a worked day onto a missed one", () => {
 describe("TimesheetPage shortcuts (#207)", () => {
   it("N opens a new-entry sheet, but not while typing in the search box", () => {
     renderPage([entry({ id: "a", date: daysAgo(1) })]);
-    const search = screen.getByLabelText(/Search descriptions/);
+    const search = screen.getByLabelText(/Search entries/);
     fireEvent.keyDown(search, { key: "n" });
     expect(screen.queryByRole("dialog")).toBeNull();
 
@@ -224,13 +224,29 @@ describe("TimesheetPage shortcuts (#207)", () => {
 });
 
 describe("TimesheetPage filtering", () => {
+  it("announces what a search found, from a region that was there before it", () => {
+    renderPage([entry({ id: "a", date: daysAgo(1), description: "Standup" })]);
+    // The toast container has regions of its own.
+    const region = () => screen.getAllByRole("status").find((el) => el.className === "visually-hidden")!;
+    const status = region();
+    expect(status.textContent).toBe("");
+
+    const box = screen.getByLabelText(/Search entries/);
+    fireEvent.change(box, { target: { value: "standup" } });
+    expect(status.textContent).toBe("1 entry found");
+    fireEvent.change(box, { target: { value: "zzz" } });
+    expect(status.textContent).toBe("No entries match “zzz”");
+    expect(region()).toBe(status);
+    expect(screen.getByText("No entry matches that")).toBeTruthy();
+  });
+
   it("searches description, project name and ticket together", () => {
     renderPage([
       entry({ id: "a", date: daysAgo(1), description: "Standup" }),
       entry({ id: "b", date: daysAgo(1), description: "Invoicing", jiraTicket: "FIN-12" }),
     ]);
 
-    const box = screen.getByLabelText(/Search descriptions/);
+    const box = screen.getByLabelText(/Search entries/);
     fireEvent.change(box, { target: { value: "fin-12" } });
     expect(screen.queryByText("Standup")).toBeNull();
     expect(screen.getByText("Invoicing")).toBeTruthy();
@@ -355,7 +371,7 @@ describe("TimesheetPage untracked gaps", () => {
       entry({ id: "b", date, description: "Invoicing", startTime: `${date}T10:00:00`, endTime: `${date}T11:00:00` }),
     ]);
 
-    fireEvent.change(screen.getByLabelText(/Search descriptions/), { target: { value: "Standup" } });
+    fireEvent.change(screen.getByLabelText(/Search entries/), { target: { value: "Standup" } });
     // A search is a view over the day, not a claim about it, so the page stops
     // reporting holes entirely rather than reporting the wrong ones.
     expect(document.querySelectorAll(".list-gap-row").length).toBe(0);
@@ -407,7 +423,7 @@ describe("TimesheetPage paging", () => {
 
     // Search for something every entry matches: the list is the same length,
     // but the page count has to start over.
-    fireEvent.change(screen.getByLabelText(/Search descriptions/), { target: { value: "Day" } });
+    fireEvent.change(screen.getByLabelText(/Search entries/), { target: { value: "Day" } });
     expect(screen.queryByText("Day 32")).toBeNull();
   });
 });

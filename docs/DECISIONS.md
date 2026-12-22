@@ -172,6 +172,11 @@ implementation that is currently broken; the findings are preserved in
 [the review's Appendix A](reviews/2026-08-12-multi-agent-review.md#appendix-a--deferred-mobile-findings)
 in case that changes.
 
+Narrow *windows* are in scope all the same, because zoom makes them: 1280px at
+400% is 320px wide, and WCAG 1.4.10 asks for that to be readable without
+scrolling two ways. The "Narrow windows" section of `styles.css` is for those
+readers. It is not a start on a phone layout, and touch isn't designed for.
+
 ### Working hours are per user, not hardcoded (2026-09-09, reversed)
 
 This entry used to record the opposite: that `src/utils/gaps.ts` confined

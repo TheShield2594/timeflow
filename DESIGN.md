@@ -236,7 +236,7 @@ eleven-colour brand palette reserved for projects.
 - **Charcoal Night** (#0F110E) / **Night Surface** (#191C17): the dark canvas and card.
 - **Ink** (#1B1D17 / #EFF2EA): all primary text.
 - **Ink Secondary** (#676B60 / #A2A89A): every secondary line in the app, at 5.2:1 and 7.8:1.
-- **Decor Sage** (#9BA093 / #767C6E): **non-text only**. Dots, bar tracks, empty fills, placeholders, scrollbar thumbs.
+- **Decor Sage** (#9BA093 / #767C6E): **non-text only**. Dots, bar tracks, empty fills, scrollbar thumbs.
 - **Dim Display** (#8A9083 / #6A7065): the 96px idle clock, and nothing else.
 - **Hairline** (ink at 9% / 11%): separators and the one inset ring on floating material.
 
@@ -352,7 +352,7 @@ One shape: the pill.
 - **Internal Padding:** 2px vertical, 18px horizontal (14px when tight). Rows carry 10px vertical padding.
 
 ### Inputs / Fields
-- **Style:** 34px, 6px radius, surface fill, inset hairline ring, 15px text. Placeholders are Decor Sage.
+- **Style:** 34px, 6px radius, surface fill, inset hairline ring, 15px text. Placeholders are the secondary label colour: they are text.
 - **Focus:** 2px Field Green outline, inset by 1px.
 - **Field lists (sheets):** a 5% ink-tinted group at 12px radius. Each row has a 96px label column and a right-aligned borderless input that gains a 4% wash on hover.
 - **Error:** a 15px Rust line below the form.

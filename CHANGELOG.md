@@ -22,12 +22,34 @@ against user-visible behaviour, as described in
   sheet, now toast what changed with Undo, as delete and archive already did.
   An edit split at midnight gets a plain confirmation instead: undoing only
   its first half would count the after-midnight hours twice (#205).
+- Single-key shortcuts can be turned off, from the shortcuts list. The timer
+  chord and Shift + arrows keep working.
 - The entry sheet says when the entry overlaps another one that day, without
   blocking the save, and a day total that counts overlapping time twice
   carries a quiet "… overlap" mark on the Timer, Timesheet and Calendar
   (#206).
 
+### Accessibility
+
+- An Outlook meeting underneath a logged entry comes to the front when it takes
+  keyboard focus, and the Timesheet scrolls a focused row clear of the action
+  bar.
+- *Log* and *Hide* on short Outlook meetings are at least 24px each way. Under
+  an hour, *Hide* appears on hover or focus.
+- Search placeholders, the times on calendar blocks, logged meetings and the
+  "untracked" labels meet 4.5:1 in both themes.
+- The highlighted option in a dropdown has a visible ring.
+- Zoomed in to 400%, every page reads by scrolling one way. In windows of 860px
+  and under the sidebar folds behind a *Menu* button, which carries the running
+  timer, and the action bar sits at the end of the page instead of floating.
+- The average label on Reports is readable where it crosses a bar.
+- Search results are announced on Timesheet, Projects and Team, and a Timesheet
+  search with no matches says so rather than "Nothing logged in this range".
+
 ### Fixed
+
+- Timer and Timesheet rows were indented and too tall: the hidden *Continue*
+  button was taking up space in them.
 
 Six defects from the [2026-11-20 review](docs/reviews/2026-11-20-full-review.md),
 each of which lost time, changed a duration, or left a control dead:

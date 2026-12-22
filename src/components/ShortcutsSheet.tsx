@@ -1,6 +1,7 @@
 import React from "react";
 import { Sheet } from "./Sheet";
 import { Pill } from "./Pill";
+import { setSingleKeyShortcuts, useSingleKeyShortcuts } from "../hooks/useSingleKeyShortcuts";
 
 interface Props {
   /** "⌘ ." or "Ctrl + ." — the timer chord differs by platform. */
@@ -14,6 +15,7 @@ interface Props {
  * written down, so a row here has to be a shortcut that exists.
  */
 export const ShortcutsSheet: React.FC<Props> = ({ timerChord, isManager, onClose }) => {
+  const singleKeys = useSingleKeyShortcuts();
   const pages = isManager ? "1 – 6" : "1 – 5";
   const rows: { keys: string; what: string }[] = [
     { keys: timerChord, what: "Start or stop the timer, from any page" },
@@ -35,7 +37,18 @@ export const ShortcutsSheet: React.FC<Props> = ({ timerChord, isManager, onClose
           </div>
         ))}
       </dl>
-      <p className="sheet__note">Single keys do nothing while you are typing in a field or a sheet is open.</p>
+      <label className="check-row t-subhead">
+        <input
+          type="checkbox"
+          checked={singleKeys}
+          onChange={(e) => setSingleKeyShortcuts(e.target.checked)}
+        />
+        Single-key shortcuts
+      </label>
+      <p className="sheet__note">
+        Turn these off if you use speech input or press keys by accident. {timerChord} and Shift + arrows
+        keep working. Single keys do nothing while you are typing in a field or a sheet is open.
+      </p>
       <div className="sheet__foot">
         <div className="sheet__foot-right">
           <Pill tone="primary" onClick={onClose}>Done</Pill>
