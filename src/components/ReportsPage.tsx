@@ -263,7 +263,7 @@ export const ReportsPage: React.FC = () => {
             )}
           </div>
           <div
-            className="reports__bar-labels"
+            className={`reports__bar-labels${chart.length > 7 ? " reports__bar-labels--many" : ""}`}
             style={{ gridTemplateColumns: `repeat(${chart.length}, minmax(0, 1fr))` }}
           >
             {chart.map((point) => (

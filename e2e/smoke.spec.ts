@@ -1,5 +1,5 @@
 /**
- * Four flows that passed the whole unit suite while broken, because jsdom has
+ * Flows that passed the whole unit suite while broken, because jsdom has
  * no layout and no pointer capture, and `fireEvent.click` skips the pointer
  * path (#214). It is a tripwire, not a second suite: add a flow here only for
  * a bug the unit tests structurally could not see.
@@ -113,4 +113,23 @@ test("moving a short entry on the calendar keeps its duration", async ({ page })
   // It moved: 3:00 – 3:30 pm is no longer where it sits.
   await expect(rows.first()).not.toContainText("3:00 PM");
   expect(await rows.first().innerText()).toMatch(/\d{1,2}:\d{2} [AP]M – \d{1,2}:\d{2} [AP]M/);
+});
+
+// 1280px at 400% zoom is a 320 x 256 window (WCAG 1.4.10). jsdom has no layout,
+// so nothing in the unit suite can see a page start scrolling sideways.
+test("zoomed to 400%, every page reads by scrolling one way", async ({ page }) => {
+  await createProject(page, "Smoke");
+  await logWithTimer(page, "Smoke", 20);
+  await page.setViewportSize({ width: 320, height: 256 });
+
+  const menu = page.getByRole("button", { name: "Menu" });
+  for (const name of ["Timer", "Timesheet", "Calendar", "Reports", "Projects"]) {
+    await menu.click();
+    await page.getByRole("navigation").getByRole("button", { name }).click();
+    await expect(page.getByRole("navigation")).toBeHidden();
+    // The item that was pressed has just been hidden; focus must not go with it.
+    await expect(menu).toBeFocused();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), name).toBe(320);
+  }
 });

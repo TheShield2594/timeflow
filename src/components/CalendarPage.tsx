@@ -1030,10 +1030,10 @@ export const CalendarPage: React.FC<Props> = ({ workingHours }) => {
                     openLogEvent(event);
                   }
                 }}
-                aria-label={`Log time for Outlook meeting: ${event.subject}`}
               >
                 <div className="cal-mobile-ghost__info">
                   <div className="cal-mobile-ghost__name">
+                    <span className="visually-hidden">Outlook meeting: </span>
                     {loggedEventIds.has(event.id) && <span className="cal-ghost__check" aria-hidden="true">✓ </span>}
                     {event.subject}
                   </div>
