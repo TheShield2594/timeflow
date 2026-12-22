@@ -9,6 +9,7 @@ import { ListCard } from "./ListCard";
 import { SegmentedControl } from "./SegmentedControl";
 import { Dropdown } from "./Dropdown";
 import { FloatingActionBar } from "./FloatingActionBar";
+import { SearchStatus } from "./SearchStatus";
 import { Sheet } from "./Sheet";
 import { Pill } from "./Pill";
 import { jiraTicketUrl } from "../utils/jira";
@@ -293,6 +294,7 @@ export const ProjectsPage: React.FC = () => {
             value={search}
             onChange={(e) => { setSearch(e.target.value); setVisible(PAGE_SIZE); }}
           />
+          <SearchStatus query={search} count={rows.length} noun={["project", "projects"]} />
           <span className="t-subhead t-secondary projects__sort">
             Sort ·{" "}
             <Dropdown

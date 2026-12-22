@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { readSingleKeyShortcuts } from "./useSingleKeyShortcuts";
 
 /**
  * Whether a keypress belongs to something other than a single-key shortcut.
@@ -24,7 +25,8 @@ export function shortcutBlocked(e: KeyboardEvent): boolean {
  * Single-key shortcuts, keyed by `KeyboardEvent.key` (letters in lower case).
  *
  * The handlers are read through a ref, so a page can pass fresh closures every
- * render without the listener being torn down and re-added each time.
+ * render without the listener being torn down and re-added each time. The
+ * user's off switch is read here, on the press, so no caller can forget it.
  */
 export function useShortcuts(handlers: Readonly<Record<string, () => void>>): void {
   const ref = useRef(handlers);
@@ -35,7 +37,7 @@ export function useShortcuts(handlers: Readonly<Record<string, () => void>>): vo
       if (shortcutBlocked(e)) return;
       const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
       const run = ref.current[key];
-      if (!run) return;
+      if (!run || !readSingleKeyShortcuts()) return;
       e.preventDefault();
       run();
     };

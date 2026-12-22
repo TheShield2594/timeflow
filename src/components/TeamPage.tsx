@@ -12,6 +12,7 @@ import {
 import { buildMemberTotals, countableEntries } from "../utils/teamAggregations";
 import { DEFAULT_PROJECT_COLOR } from "../utils/colors";
 import { buildExportFilename, exportToCSV, ROUNDING_LABELS, type RoundingRule } from "../services/csvExport";
+import { SearchStatus } from "./SearchStatus";
 import { SegmentedControl } from "./SegmentedControl";
 import { Dropdown } from "./Dropdown";
 import { FloatingActionBar } from "./FloatingActionBar";
@@ -369,6 +370,8 @@ export const TeamPage: React.FC<Props> = ({ teamContext }) => {
             value={search}
             onChange={(e) => { setSearch(e.target.value); setVisible(PAGE_SIZE); }}
           />
+          {/* Silent until the read lands: zero people while loading isn't zero matches. */}
+          <SearchStatus query={rows.length > 0 ? search : ""} count={scoped.length} noun={["person", "people"]} />
         </div>
       </div>
 

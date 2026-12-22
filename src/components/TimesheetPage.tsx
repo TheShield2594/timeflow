@@ -9,6 +9,7 @@ import { useRangeRequest } from "../contexts/DataRangeContext";
 import { useToday } from "../hooks/useToday";
 import { useEntriesOnDate } from "../hooks/useEntriesOnDate";
 import type { WorkingHours } from "../hooks/useWorkingHours";
+import { SearchStatus } from "./SearchStatus";
 import { useShortcuts } from "../hooks/useShortcuts";
 import { DATE_LOCALE, MINUTES_PER_DAY, addDaysStr, clockAt, friendlyDate, minutesBetween, minutesOfDay } from "../utils/dates";
 import { byId, indexById } from "../utils/entityIndex";
@@ -282,21 +283,24 @@ export const TimesheetPage: React.FC<Props> = ({ workingHours, onGoToProjects, o
           <input
             className="search"
             placeholder="Search entries"
-            aria-label="Search descriptions, tasks and tickets"
+            aria-label="Search entries by description, project, task or ticket"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
+          <SearchStatus query={search} count={filtered.length} noun={["entry", "entries"]} />
         </div>
       </div>
 
       {days.length === 0 ? (
         <div className="empty">
           <div className="empty__title t-title2">
-            {projects.length === 0 ? "Time is tracked against a project" : "Nothing logged in this range"}
+            {projects.length === 0 ? "Time is tracked against a project" : search.trim() ? "No entry matches that" : "Nothing logged in this range"}
           </div>
           <p className="empty__body t-body">
             {projects.length === 0
               ? "Make one for the work you do most. You can rename it later, and archiving keeps its history."
+              : search.trim()
+                ? "Try a shorter search, or widen the range."
               : lastEntry
                 ? `Your last entry was ${friendlyDate(lastEntry.date)}. Widen the range, or log time you have already spent.`
                 : "Nothing has been logged yet. Start the timer, or log time you have already spent."}

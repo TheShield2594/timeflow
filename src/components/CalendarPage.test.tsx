@@ -640,7 +640,7 @@ describe("CalendarPage untracked gaps (P2-15)", () => {
   }
 
   function gapButtons(): HTMLElement[] {
-    return screen.queryAllByRole("button", { name: /Log the untracked/ });
+    return screen.queryAllByRole("button", { name: /untracked on/ });
   }
 
   it("draws a slot over each untracked stretch of the working day", () => {

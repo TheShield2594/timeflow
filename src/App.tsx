@@ -6,6 +6,7 @@ import { EntrySheet, draftForEntry, draftForSpan, type EntryDraft } from "./comp
 import { SettingsSheet } from "./components/SettingsSheet";
 import { ShortcutsSheet } from "./components/ShortcutsSheet";
 import { useShortcuts } from "./hooks/useShortcuts";
+import { useSingleKeyShortcuts } from "./hooks/useSingleKeyShortcuts";
 import { TimerNavStatus } from "./components/TimerNavStatus";
 import { Pill } from "./components/Pill";
 import { formatMinutes, useTimer } from "./hooks";
@@ -241,6 +242,8 @@ const AppContent: React.FC<{ theme: Theme; onToggleTheme: () => void; userName: 
     ...Object.fromEntries(navItems.map((item, i) => [String(i + 1), () => setPage(item.key)])),
   });
 
+  const singleKeys = useSingleKeyShortcuts();
+
   const goToProjects = useCallback(() => setPage("projects"), []);
   const nowMinutes = minutesOfDay(new Date().toISOString());
 
@@ -289,8 +292,8 @@ const AppContent: React.FC<{ theme: Theme; onToggleTheme: () => void; userName: 
           <button type="button" className="sidebar__setting" onClick={onToggleTheme}>
             Appearance · {theme === "dark" ? "Dark" : "Light"}
           </button>
-          <button type="button" className="sidebar__setting" onClick={() => setShortcutsOpen(true)} aria-keyshortcuts="?">
-            Keyboard shortcuts · ?
+          <button type="button" className="sidebar__setting" onClick={() => setShortcutsOpen(true)} aria-keyshortcuts={singleKeys ? "?" : undefined}>
+            Keyboard shortcuts{singleKeys && " · ?"}
           </button>
           <button type="button" className="sidebar__setting" onClick={() => setSettingsOpen(true)}>
             Working hours · {clockAt(workingHours.startMin)}–{clockAt(workingHours.endMin)}

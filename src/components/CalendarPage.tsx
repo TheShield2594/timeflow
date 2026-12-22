@@ -56,7 +56,9 @@ interface ModalState {
 // auto-scroll to the workday on mount so early/late entries are never
 // silently hidden.
 const SCROLL_TO_HOUR = 7;
-const MIN_ENTRY_PX = 22;
+const MIN_ENTRY_PX = 24;
+/** Below this a meeting can't stack its name, time and a 24px-tall Hide. */
+const GHOST_STACK_PX = 66;
 
 interface EntryBlockProps {
   entry: TimeEntry;
@@ -227,7 +229,7 @@ const OutlookGhostBlock = React.memo<GhostBlockProps>(({ event, startMin, endMin
     // role="button" div, which left nowhere valid to put the mute control —
     // a button nested inside another button is not a thing.
     <div
-      className={`cal-ghost ${logged ? "cal-ghost--logged" : ""}`}
+      className={`cal-ghost${logged ? " cal-ghost--logged" : ""}${height < GHOST_STACK_PX ? " cal-ghost--compact" : ""}`}
       style={{ top: `${top}px`, height: `${height}px` }}
       // Stop the cell's drag-to-create from also arming on this press.
       onPointerDown={(e) => e.stopPropagation()}
@@ -302,7 +304,8 @@ const UntrackedGapBlock = React.memo<GapBlockProps>(({ date, startMin, endMin, r
       <button
         type="button"
         className="cal-gap__fill"
-        aria-label={`Log the untracked ${duration} on ${dayLabel}, ${timeLabel}`}
+        // Opens with the words on the button, so saying them works (WCAG 2.5.3).
+        aria-label={`+ ${duration} untracked on ${dayLabel}, ${timeLabel}. Log it`}
         title={`${duration} untracked, ${timeLabel} — click to fill it in`}
         // Stop the cell's drag-to-create from also arming on this press.
         onPointerDown={(e) => e.stopPropagation()}

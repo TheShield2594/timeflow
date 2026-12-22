@@ -203,17 +203,12 @@ describe("--decor usage", () => {
    * on a rule that inherits its type passes it while painting text at 2.6:1.
    * So the *foreground* uses are enumerated instead.
    *
-   * Placeholders are the one exception, and a deliberate one: every field in
-   * this app carries a real <label>, the placeholder repeats it, and a
-   * placeholder at full contrast is indistinguishable from a filled-in value —
-   * which is its own, worse, failure.
+   * Placeholders were once exempt. WCAG doesn't exempt them, and the search
+   * fields show no other label, so nothing is.
    */
-  const DECOR_TEXT_ALLOWLIST = /::placeholder/;
-
-  it("is never used as a foreground colour outside the documented exception", () => {
+  it("is never used as a foreground colour", () => {
     const offenders = declarationRules
       .filter((r) => /(^|[^-])color\s*:[^;]*var\(--decor\)/.test(r.body))
-      .filter((r) => !DECOR_TEXT_ALLOWLIST.test(r.selector))
       .map((r) => r.selector);
     expect(offenders).toEqual([]);
   });
@@ -234,6 +229,32 @@ describe("project colour is never text", () => {
   it("a field named only by its placeholder keeps that placeholder readable", () => {
     const rule = declarationRules.find((r) => r.selector === ".field-row__input::placeholder");
     expect(rule?.body).toContain("var(--label-secondary)");
+  });
+});
+
+describe("text on a tinted calendar block", () => {
+  // The token tests measure text on plain surfaces. These fills are mixed, so
+  // --label-secondary and --warn can pass there and fail here.
+  const palette = [...block(":root", "--ev-green").matchAll(/--ev-[\w-]+:\s*(#[0-9a-fA-F]{6})/g)].map((m) => m[1]);
+  const body = (selector: string) => declarationRules.find((r) => r.selector === selector)?.body ?? "";
+  const mixed = (selector: string) => Number(/var\(--pc\) (\d+)%/.exec(body(selector))?.[1]) / 100;
+
+  it.each([
+    { name: "light", scope: THEMES[0].scope, alpha: mixed(".cal-entry") },
+    { name: "dark", scope: THEMES[1].scope, alpha: mixed(':root[data-theme="dark"] .cal-entry') },
+  ])("entry text reads at AA on every project colour in $name", ({ scope, alpha }) => {
+    expect(palette).toHaveLength(11);
+    for (const selector of [".cal-entry__name", ".cal-entry__task, .cal-entry__time"]) {
+      const fg = /(?:^|[^-])color:\s*var\(--([\w-]+)\)/.exec(body(selector))![1];
+      for (const pc of palette) {
+        const fill = over(pc, token(scope, "surface"), alpha);
+        expect(contrast(token(scope, fg), fill), `${selector} on ${pc}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  it("the untracked label isn't set in the colour of its own hatch", () => {
+    expect(body(".cal-gap__fill")).toMatch(/[^-]color:\s*var\(--label\)/);
   });
 });
 

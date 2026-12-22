@@ -1,6 +1,14 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, cleanup, fireEvent } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { useShortcuts } from "./useShortcuts";
+import { setSingleKeyShortcuts } from "./useSingleKeyShortcuts";
+import { ShortcutsSheet } from "../components/ShortcutsSheet";
+
+vi.mock("@microsoft/power-apps/app", () => ({ getContext: vi.fn() }));
+vi.mock("../services/userService", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../services/userService")>()),
+  getCurrentUser: () => ({ id: "user-1", email: "u@example.com", displayName: "U", environmentId: "env-1" }),
+}));
 
 const run = vi.fn();
 const Probe = () => {
@@ -13,7 +21,7 @@ const Probe = () => {
   );
 };
 
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); setSingleKeyShortcuts(true); localStorage.clear(); vi.clearAllMocks(); });
 
 describe("useShortcuts", () => {
   it("runs the handler for a bare key, case-insensitively", () => {
@@ -56,5 +64,33 @@ describe("useShortcuts", () => {
     expect(run).not.toHaveBeenCalled();
     fireEvent.keyDown(document.body, { key: "n" });
     expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  // Speech input types stray letters, so there has to be a way out (WCAG 2.1.4).
+  it("does nothing once turned off from the shortcuts list, until turned back on", () => {
+    render(<Probe />);
+    const sheet = render(<ShortcutsSheet timerChord="Ctrl + ." isManager={false} onClose={vi.fn()} />);
+    const toggle = screen.getByLabelText<HTMLInputElement>("Single-key shortcuts");
+    expect(toggle.checked).toBe(true);
+    fireEvent.click(toggle);
+    expect(toggle.checked).toBe(false);
+    sheet.unmount();
+
+    fireEvent.keyDown(document.body, { key: "n" });
+    expect(run).not.toHaveBeenCalled();
+    expect(localStorage.getItem("tt_single_key_shortcuts:env-1:user-1")).toBe("off");
+
+    setSingleKeyShortcuts(true);
+    fireEvent.keyDown(document.body, { key: "n" });
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays off for the session when storage refuses to keep the choice", () => {
+    const set = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("denied"); });
+    render(<Probe />);
+    setSingleKeyShortcuts(false);
+    set.mockRestore();
+    fireEvent.keyDown(document.body, { key: "n" });
+    expect(run).not.toHaveBeenCalled();
   });
 });

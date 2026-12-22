@@ -554,7 +554,12 @@ button.day-bar__seg--gap:hover { background: color-mix(in srgb, var(--warn) 30%,
   font-size: 15px; color: var(--label); cursor: pointer;
 }
 .dropdown__option--divided { border-bottom: 1px solid var(--separator); border-radius: 0; }
-.dropdown__option--active { background: color-mix(in srgb, var(--label) 6%, transparent); }
+/* The ring, not the tint, is what shows a keyboard user where they are: the
+   menu itself takes none, and 6% of label is 1.1:1 against its neighbours. */
+.dropdown__option--active {
+  background: color-mix(in srgb, var(--label) 6%, transparent);
+  outline: 2px solid var(--accent); outline-offset: -2px;
+}
 .dropdown__option-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dropdown__check { flex: none; width: 15px; height: 15px; color: var(--accent); }
 
@@ -573,7 +578,9 @@ button.day-bar__seg--gap:hover { background: color-mix(in srgb, var(--warn) 30%,
   outline-offset: 0;
 }
 .search { width: 240px; }
-.search::placeholder, .input::placeholder { color: var(--decor); }
+/* A placeholder is text, and WCAG gives it no discount: --decor put these at
+   2.7:1, on the one search field whose hint is the only visible label. */
+.search::placeholder, .input::placeholder { color: var(--label-secondary); }
 .search:focus-visible, .input:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
 /* Wide enough for the 12-hour value *and* the picker glyph the browser puts
    beside it: at 88px "04:00 PM" lost its meridiem behind the clock icon. */
@@ -651,6 +658,8 @@ button.day-bar__seg--gap:hover { background: color-mix(in srgb, var(--warn) 30%,
 .shortcuts__row { display: grid; grid-template-columns: 8.5em 1fr; gap: 16px; align-items: baseline; }
 .shortcuts__keys { margin: 0; color: var(--label); font-weight: 600; }
 .shortcuts__what { margin: 0; }
+.check-row { display: flex; align-items: center; gap: 12px; min-height: 44px; margin-top: 16px; cursor: pointer; }
+.check-row input { width: 24px; height: 24px; margin: 0; accent-color: var(--accent); }
 
 .sheet__note { margin-top: 10px; font-size: 13px; line-height: 18px; color: var(--label-secondary); }
 .sheet__note--warn { color: var(--warn); }
@@ -768,6 +777,9 @@ button.day-bar__seg--gap:hover { background: color-mix(in srgb, var(--warn) 30%,
 
 .main { display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
 .main__scroll { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; padding: 40px 48px 48px; }
+/* The action bar floats over the last 112px (its own 64 above the padding).
+   Without this, Tab counts a control behind it as already in view. */
+.main__scroll:has(.action-bar) { scroll-padding-bottom: 128px; }
 /* Capped so a row's title and its duration stay within one glance on an
    ultrawide monitor. The scroll container keeps the full width (its scrollbar
    stays at the window edge); the pages inside it are centred at the cap. */
@@ -1087,8 +1099,11 @@ input.timer-hero__desc::placeholder { color: var(--label-secondary); }
   color: var(--label);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+/* --label here too: the fill is mixed from whatever colour the project picked,
+   and --label-secondary fell to 4:1 on the dark theme's limes and yellows.
+   Weight and size are what rank these below the name. */
 .cal-entry__task, .cal-entry__time {
-  font-size: 12px; line-height: 16px; color: var(--label-secondary);
+  font-size: 12px; line-height: 16px; color: var(--label);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .cal-entry--running { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent); }
@@ -1111,18 +1126,39 @@ input.timer-hero__desc::placeholder { color: var(--label-secondary); }
     repeating-linear-gradient(135deg, color-mix(in srgb, var(--decor) 18%, transparent) 0 5px, transparent 5px 10px),
     var(--canvas);
 }
-/* Faded content, not a faded block: the canvas has to stay opaque for the
-   same reason it is there at all. */
-.cal-ghost--logged > * { opacity: 0.5; }
 .cal-ghost__log { display: block; width: 100%; text-align: left; }
 .cal-ghost__name { display: block; font-size: 13px; line-height: 17px; font-weight: 600; color: var(--label); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* One line, always. Wrapped ("11:00 / AM – 12:00 PM") it pushed Log and Hide
    below the bottom of a one-hour block, where overflow clipped them. */
 .cal-ghost__time { display: block; font-size: 12px; line-height: 16px; color: var(--label-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cal-ghost__actions { display: flex; gap: 8px; margin-top: 2px; }
+.cal-ghost__actions { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
 .cal-ghost__cta, .cal-ghost__log { font-size: 12px; font-weight: 600; color: var(--accent); min-height: 0; }
-.cal-ghost__mute { font-size: 12px; color: var(--label-secondary); min-height: 0; }
+.cal-ghost__mute { font-size: 12px; color: var(--label-secondary); min-height: 24px; min-width: 24px; }
 .cal-ghost__check { font-size: 12px; color: var(--accent); }
+/* A logged meeting steps back by weight and colour. Half opacity did it by
+   taking the name to 3.1:1. */
+.cal-ghost--logged .cal-ghost__name { font-weight: 400; color: var(--label-secondary); }
+
+/* Under an hour there is no room to stack, so Log takes the whole block and
+   Hide sits over its end when wanted: always there, it cost the name a third
+   of the column. */
+.cal-ghost--compact { padding: 0; }
+.cal-ghost--compact .cal-ghost__log { height: 100%; padding: 0 9px; }
+.cal-ghost--compact .cal-ghost__cta { display: none; }
+.cal-ghost--compact .cal-ghost__actions {
+  position: absolute; top: 0; bottom: 0; right: 0; margin: 0;
+  background: var(--canvas); opacity: 0; pointer-events: none;
+}
+.cal-ghost--compact .cal-ghost__mute { padding: 0 8px; }
+.cal-ghost--compact:hover .cal-ghost__actions,
+.cal-ghost--compact:focus-within .cal-ghost__actions { opacity: 1; pointer-events: auto; }
+@media (hover: none) { .cal-ghost--compact .cal-ghost__actions { opacity: 1; pointer-events: auto; } }
+
+/* A meeting that has been logged lies under its own entry, and Tab still
+   reaches it. Whatever holds keyboard focus comes to the front (WCAG 2.4.11);
+   the ring goes inside because the block clips. */
+.cal-ghost:has(:focus-visible), .cal-gap:has(:focus-visible) { z-index: 4; }
+.cal-ghost :focus-visible, .cal-gap :focus-visible { outline-offset: -2px; }
 
 /* Below the Outlook ghosts: a meeting is a thing that happened, an
    untracked gap is the absence of one, and where they overlap the thing
@@ -1130,7 +1166,9 @@ input.timer-hero__desc::placeholder { color: var(--label-secondary); }
 .cal-gap { position: absolute; left: 4px; right: 4px; z-index: 0; border-radius: var(--radius-block); min-height: 0; pointer-events: auto;
   background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--warn) 20%, transparent) 0 5px, transparent 5px 10px); }
 .cal-gap:hover { background: color-mix(in srgb, var(--warn) 18%, transparent); }
-.cal-gap__fill { font-size: 12px; font-weight: 600; color: var(--warn); padding: 4px 8px; }
+/* --label, not --warn: on its own hatch, over today's tint, --warn read at
+   3.9:1. The hatch carries the warning. */
+.cal-gap__fill { font-size: 12px; font-weight: 600; color: var(--label); padding: 4px 8px; }
 
 .cal-drag-preview, .cal-move-preview {
   position: absolute; left: 4px; right: 4px; z-index: 3; pointer-events: none;
