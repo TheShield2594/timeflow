@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, cleanup, fireEvent } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent, act } from "@testing-library/react";
 import { useShortcuts } from "./useShortcuts";
-import { setSingleKeyShortcuts } from "./useSingleKeyShortcuts";
+import { setSingleKeyShortcuts, useSingleKeyShortcuts } from "./useSingleKeyShortcuts";
 import { ShortcutsSheet } from "../components/ShortcutsSheet";
 
 vi.mock("@microsoft/power-apps/app", () => ({ getContext: vi.fn() }));
@@ -85,12 +85,22 @@ describe("useShortcuts", () => {
     expect(run).toHaveBeenCalledTimes(1);
   });
 
-  it("stays off for the session when storage refuses to keep the choice", () => {
+  it.each([null, "on"])("stays off for the session when storage refuses to keep the choice (stored: %s)", (stored) => {
+    if (stored) localStorage.setItem("tt_single_key_shortcuts:env-1:user-1", stored);
     const set = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("denied"); });
     render(<Probe />);
     setSingleKeyShortcuts(false);
     set.mockRestore();
     fireEvent.keyDown(document.body, { key: "n" });
     expect(run).not.toHaveBeenCalled();
+  });
+
+  it("shows a choice made in another tab", () => {
+    const Hint = () => <p>{useSingleKeyShortcuts() ? "on" : "off"}</p>;
+    render(<Hint />);
+    const key = "tt_single_key_shortcuts:env-1:user-1";
+    localStorage.setItem(key, "off"); // the other tab's write; only the event reaches this one
+    act(() => { window.dispatchEvent(new StorageEvent("storage", { key, newValue: "off" })); });
+    expect(screen.getByText("off")).toBeTruthy();
   });
 });

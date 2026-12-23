@@ -9,8 +9,9 @@ import { getCurrentUser } from "../services/userService";
 // app acting by itself. The timer chord isn't covered — it needs a modifier.
 const KEY_PREFIX = "tt_single_key_shortcuts:";
 
-/** What was chosen this session, for when storage refuses to keep it. */
-const chosen = new Map<string, boolean>();
+/** Choices storage refused to keep. Only those: they outrank whatever older
+ *  value is still readable there, and a saved choice needs no second copy. */
+const unsaved = new Map<string, boolean>();
 const listeners = new Set<() => void>();
 
 function storageKey(): string {
@@ -21,25 +22,40 @@ function storageKey(): string {
 export function readSingleKeyShortcuts(): boolean {
   let key: string;
   try { key = storageKey(); } catch { return true; } // no user yet
+  const held = unsaved.get(key);
+  if (held !== undefined) return held;
   try {
     const raw = localStorage.getItem(key);
     if (raw !== null) return raw !== "off";
-  } catch { /* storage unavailable — fall through to this session's choice */ }
-  return chosen.get(key) ?? true;
+  } catch { /* storage unavailable — the default stands */ }
+  return true;
 }
 
 export function setSingleKeyShortcuts(enabled: boolean): void {
   const key = storageKey();
-  chosen.set(key, enabled);
   try {
     localStorage.setItem(key, enabled ? "on" : "off");
-  } catch { /* in-memory only */ }
+    unsaved.delete(key);
+  } catch { unsaved.set(key, enabled); }
   listeners.forEach((notify) => notify());
 }
 
 function subscribe(notify: () => void): () => void {
+  // Another tab's choice already governs this one's keys, which are checked
+  // per press; without this the sidebar would go on advertising "?" regardless.
+  // It is also the later choice, so it retires one this tab couldn't save.
+  const onStorage = (e: StorageEvent) => {
+    if (e.key !== null && !e.key.startsWith(KEY_PREFIX)) return;
+    if (e.key === null) unsaved.clear();
+    else unsaved.delete(e.key);
+    notify();
+  };
   listeners.add(notify);
-  return () => { listeners.delete(notify); };
+  window.addEventListener("storage", onStorage);
+  return () => {
+    listeners.delete(notify);
+    window.removeEventListener("storage", onStorage);
+  };
 }
 
 export function useSingleKeyShortcuts(): boolean {

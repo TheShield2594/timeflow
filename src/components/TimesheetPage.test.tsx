@@ -240,6 +240,16 @@ describe("TimesheetPage filtering", () => {
     expect(screen.getByText("No entry matches that")).toBeTruthy();
   });
 
+  it("announces no result while part of the range is still unread", () => {
+    renderWithData(
+      <TimesheetPage workingHours={TEST_WORKING_HOURS} onContinue={vi.fn()} timerBusy={false} />,
+      { projects, entries: [], loadedRange: null, rangeLoading: true },
+    );
+    fireEvent.change(screen.getByLabelText(/Search entries/), { target: { value: "standup" } });
+    const status = screen.getAllByRole("status").find((el) => el.className === "visually-hidden")!;
+    expect(status.textContent).toBe("");
+  });
+
   it("searches description, project name and ticket together", () => {
     renderPage([
       entry({ id: "a", date: daysAgo(1), description: "Standup" }),
